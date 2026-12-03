@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Geometry &amp; Rotational Matrices in Aerospace Navigation</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --card:#16223b; --line:#24324f;
+    --text:#e6edf7; --muted:#93a4c3;
+    --roll:#ef5350; --pitch:#43c47a; --yaw:#4f8cff; --vec:#ffb020;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{padding:14px 20px;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:1.15rem;line-height:1.3}
+  header p{margin:4px 0 0;color:var(--muted);font-size:.85rem}
+  main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);height:calc(100vh - 70px)}
+  #view{position:relative;min-height:340px}
+  #view canvas{display:block}
+  .legend{position:absolute;left:12px;top:12px;background:rgba(11,18,32,.82);
+          border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.8rem;line-height:1.7}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .hint{position:absolute;right:12px;bottom:10px;color:var(--muted);font-size:.75rem}
+  #panel{overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 30px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .card h2{font-size:.95rem;margin:0 0 8px}
+  .card p.note{color:var(--muted);font-size:.8rem;margin:6px 0 0}
+  .slider{margin:10px 0}
+  .slider label{display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:4px}
+  .slider input[type=range]{width:100%}
+  .slider input[type=number]{width:70px;background:var(--bg);color:var(--text);border:1px solid var(--line);
+       border-radius:6px;padding:2px 6px;text-align:right}
+  #roll{accent-color:var(--roll)} #pitch{accent-color:var(--pitch)} #yaw{accent-color:var(--yaw)}
+  .presets{display:flex;flex-wrap:wrap;gap:6px}
+  button{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:6px 10px;font-size:.8rem;cursor:pointer}
+  button:hover{border-color:var(--yaw)}
+  .big{font-size:1.25rem;font-weight:600;color:var(--vec);font-family:ui-monospace,Consolas,monospace}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .stat{background:var(--bg);border-radius:8px;padding:6px 10px}
+  .stat span{display:block;color:var(--muted);font-size:.72rem}
+  .stat b{font-family:ui-monospace,Consolas,monospace;font-size:.95rem}
+  .mats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mat{font-family:ui-monospace,Consolas,monospace;font-size:.75rem}
+  .mat .t{font-family:system-ui,sans-serif;font-size:.8rem;margin-bottom:3px}
+  .mat table{border-left:2px solid var(--muted);border-right:2px solid var(--muted);border-radius:4px;
+             padding:2px 4px;border-collapse:separate;border-spacing:6px 2px}
+  .mat td{text-align:right;min-width:48px}
+  .wide{grid-column:1 / -1}
+  .eq{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;background:var(--bg);
+      border-radius:8px;padding:6px 10px;margin:6px 0}
+  .inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .inputs label{font-size:.72rem;color:var(--muted)}
+  .inputs input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);
+                border-radius:6px;padding:4px 6px}
+  .warn{background:#3a2a0b;border:1px solid #8a6110;color:#ffd27a;border-radius:8px;padding:8px 10px;
+        font-size:.8rem;margin-top:8px;display:none}
+  .ok{color:#43c47a}
+  #status{font-size:.75rem;color:var(--muted);margin-bottom:8px}
+  .mat{overflow-x:auto}
+  @media (max-width:860px){
+    main{grid-template-columns:minmax(0,1fr);height:auto}
+    .mats{grid-template-columns:minmax(0,1fr)}
+    .slider label{gap:8px;align-items:center}
+    #view{height:52vh}
+    #panel{border-left:none;border-top:1px solid var(--line)}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Application of 3D Geometry and Rotational Matrices in Aerospace Navigation</h1>
+  <p>Move the sliders. Python calculates <b>R = R<sub>z</sub>(ψ)·R<sub>x</sub>(φ)·R<sub>y</sub>(θ)</b> and the new direction <b>V′ = R·V</b>.</p>
+</header>
+
+<main>
+  <section id="view">
+    <div class="legend">
+      <div><span class="dot" style="background:var(--yaw)"></span>Outer frame: Yaw ψ (Z-axis)</div>
+      <div><span class="dot" style="background:var(--roll)"></span>Middle frame: Roll φ (X-axis)</div>
+      <div><span class="dot" style="background:var(--pitch)"></span>Inner frame: Pitch θ (Y-axis)</div>
+      <div><span class="dot" style="background:var(--vec)"></span>Direction vector V′</div>
+    </div>
+    <div class="hint">Drag to rotate the view · scroll / pinch to zoom</div>
+  </section>
+
+  <section id="panel">
+    <div id="status">Connecting to Python…</div>
+
+    <div class="card">
+      <h2>1. Set the angles (degrees)</h2>
+      <div class="slider">
+        <label><span style="color:var(--roll)">Roll φ: rotation about X (wings tilt)</span>
+          <input type="number" id="rollN" min="-180" max="180" step="any" value="0"></label>
+        <input type="range" id="roll" min="-180" max="180" step="1" value="0">
+      </div>
+      <div class="slider">
+        <label><span style="color:var(--pitch)">Pitch θ: rotation about Y (nose up/down)</span>
+          <input type="number" id="pitchN" min="-90" max="90" step="any" value="0"></label>
+        <input type="range" id="pitch" min="-90" max="90" step="1" value="0">
+      </div>
+      <div class="slider">
+        <label><span style="color:var(--yaw)">Yaw ψ: rotation about Z (heading)</span>
+          <input type="number" id="yawN" min="-180" max="180" step="any" value="0"></label>
+        <input type="range" id="yaw" min="-180" max="180" step="1" value="0">
+      </div>
+      <div class="presets">
+        <button data-p="0,0,0,1000">Level flight</button>
+        <button data-p="0,0,90,1000">Script: Yaw 90°</button>
+        <button data-p="0,5.7106,0,1004.99">Script: A → B climb</button>
+        <button data-p="30,0,0,1000">Bank 30°</button>
+        <button data-p="30,20,45,1000">Climbing turn</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. New direction of the aircraft</h2>
+      <div class="eq">V = [1, 0, 0] &nbsp;→&nbsp; V′ = R·V</div>
+      <div class="big" id="vnew">[1, 0, 0]</div>
+      <div class="stats">
+        <div class="stat"><span>Heading (from North / X)</span><b id="heading">0°</b></div>
+        <div class="stat"><span>Climb angle</span><b id="climb">0°</b></div>
+      </div>
+      <div class="warn" id="lock">⚠ Roll is at ±90°. The Pitch and Yaw axes now line up, so one degree of freedom is lost. This is called <b>gimbal lock</b>.</div>
+    </div>
+
+    <div class="card">
+      <h2>3. The rotation matrices (calculated in Python)</h2>
+      <div class="mats">
+        <div class="mat" id="mRx"></div>
+        <div class="mat" id="mRy"></div>
+        <div class="mat" id="mRz"></div>
+        <div class="mat" id="mR"></div>
+      </div>
+      <p class="note" id="check"></p>
+    </div>
+
+    <div class="card">
+      <h2>4. 3D geometry: where does the aircraft end up?</h2>
+      <div class="eq">P′ = P + d·V′ &nbsp;(North-East-Down: −Z means up)</div>
+      <div class="inputs">
+        <div><label>Start x</label><input type="number" id="x0" value="0"></div>
+        <div><label>Start y</label><input type="number" id="y0" value="0"></div>
+        <div><label>Start z</label><input type="number" id="z0" value="0"></div>
+        <div><label>Distance d (m)</label><input type="number" id="dist" value="1000" min="0"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Start P</span><b id="pstart">(0, 0, 0)</b></div>
+        <div class="stat"><span>End P′</span><b id="pend">(1000, 0, 0)</b></div>
+        <div class="stat"><span>Altitude change</span><b id="alt">0 m</b></div>
+        <div class="stat"><span>Distance travelled</span><b id="dd">1000 m</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. Does the order of rotation matter?</h2>
+      <div class="stats">
+        <div class="stat"><span>Our order: Rz·Rx·Ry·V</span><b id="vours">[1, 0, 0]</b></div>
+        <div class="stat"><span>Other order: Rx·Ry·Rz·V</span><b id="vother">[1, 0, 0]</b></div>
+      </div>
+      <p class="note" id="orderNote"></p>
+    </div>
+  </section>
+</main>
+
+<script src="{{ url_for('static', filename='three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='OrbitControls.js') }}"></script>
+<script>
+// ------------------------------------------------------------
+// 3D scene. Three.js uses Y-up, our maths uses North-East-Down.
+// Mapping: North(X) -> three.x, East(Y) -> three.z, Down(Z) -> -three.y
+// ------------------------------------------------------------
+const view = document.getElementById('view');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1220);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+camera.position.set(4.5, 4.2, 10.5);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 0, 0);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(5, 10, 7);
+scene.add(sun);
+
+const grid = new THREE.GridHelper(14, 14, 0x2a3a5c, 0x1a2640);
+grid.position.y = -3.6;
+scene.add(grid);
+
+// World axes with labels
+function label(text, color, pos){
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = 'bold 34px system-ui, sans-serif'; g.fillStyle = color;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 32);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false}));
+  s.scale.set(2, 0.5, 1); s.position.copy(pos); scene.add(s);
+}
+function axis(dir, color, text){
+  const a = new THREE.ArrowHelper(dir, new THREE.Vector3(0,0,0), 5, color, 0.3, 0.18);
+  a.line.material.transparent = true; a.line.material.opacity = 0.45;
+  scene.add(a);
+  label(text, '#' + color.toString(16).padStart(6,'0'), dir.clone().multiplyScalar(5.6));
+}
+axis(new THREE.Vector3(1,0,0),  0x8ea2c8, 'X  North');
+axis(new THREE.Vector3(0,0,1),  0x8ea2c8, 'Y  East');
+axis(new THREE.Vector3(0,-1,0), 0x8ea2c8, 'Z  Down');
+
+// Gimbal rings (a torus in three.js lies flat in its own XY plane)
+function ring(radius, color){
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({color, metalness:0.35, roughness:0.45});
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 16, 120), m));
+  return {group:g, mat:m};
+}
+function pins(parent, axisVec, len, color){
+  const m = new THREE.MeshStandardMaterial({color, metalness:0.5, roughness:0.4});
+  for (const s of [1,-1]){
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 12), m);
+    p.position.copy(axisVec.clone().multiplyScalar(s*len));
+    p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), axisVec);
+    parent.add(p);
+  }
+}
+
+// OUTER = yaw (vertical axis). Its ring is in the X-Y(up) plane.
+const yawG = new THREE.Group(); scene.add(yawG);
+const outer = ring(3.2, 0x4f8cff); yawG.add(outer.group);
+pins(scene, new THREE.Vector3(0,1,0), 3.35, 0x4f8cff);     // fixed stand pins (top & bottom)
+
+// MIDDLE = roll (about North / X). Ring in the X-Z plane.
+const rollG = new THREE.Group(); yawG.add(rollG);
+const middle = ring(2.7, 0xef5350); middle.group.rotation.x = Math.PI/2; rollG.add(middle.group);
+pins(yawG, new THREE.Vector3(1,0,0), 2.95, 0xef5350);
+
+// INNER = pitch (about East / three.z). Ring in the Y-Z plane.
+const pitchG = new THREE.Group(); rollG.add(pitchG);
+const inner = ring(2.2, 0x43c47a); inner.group.rotation.y = Math.PI/2; pitchG.add(inner.group);
+pins(rollG, new THREE.Vector3(0,0,1), 2.45, 0x43c47a);
+
+// Simple aircraft: nose along +X, right wing along +Z (East), fin up
+const plane = new THREE.Group(); pitchG.add(plane);
+const body = new THREE.MeshStandardMaterial({color:0xdfe6f2, metalness:0.2, roughness:0.5});
+const accent = new THREE.MeshStandardMaterial({color:0xffb020, metalness:0.2, roughness:0.5});
+const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 2.6, 20), body);
+fus.rotation.z = -Math.PI/2; plane.add(fus);
+const nose = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 20), accent);
+nose.rotation.z = -Math.PI/2; nose.position.x = 1.55; plane.add(nose);
+const wing = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 3.0), body);
+wing.position.x = 0.15; plane.add(wing);
+const tailW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 1.1), body);
+tailW.position.x = -1.1; plane.add(tailW);
+const fin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.04), accent);
+fin.position.set(-1.1, 0.3, 0); plane.add(fin);
+const rightTip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12),
+                 new THREE.MeshStandardMaterial({color:0x43c47a, emissive:0x1a5530}));
+rightTip.position.set(0.15, 0, 1.5); plane.add(rightTip);   // green = right wing (East)
+
+// Direction vector V' (drawn from Python's answer)
+const vArrow = new THREE.Group(); scene.add(vArrow);
+{
+  const m = new THREE.MeshStandardMaterial({color:0xffb020, emissive:0x5a3a00});
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 12), m);
+  shaft.position.y = 2.2; vArrow.add(shaft);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.45, 16), m);
+  head.position.y = 4.6; vArrow.add(head);
+}
+function pointArrow(dir){ vArrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir); }
+pointArrow(new THREE.Vector3(1,0,0));
+
+function resize(){
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w/h;
+  camera.fov = w/h < 1 ? 62 : 45;          // zoom out on narrow phone screens
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+(function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+// ------------------------------------------------------------
+// Controls -> gimbal + Python
+// ------------------------------------------------------------
+const rad = d => d * Math.PI / 180;
+const ids = ['roll','pitch','yaw'];
+const val = id => { const n = document.getElementById(id + 'N') || document.getElementById(id); return parseFloat(n.value) || 0; };
+
+function updateGimbal(){
+  yawG.rotation.set(0, -rad(val('yaw')), 0);    // +yaw turns nose toward East
+  rollG.rotation.set(rad(val('roll')), 0, 0);   // +roll dips the right wing
+  pitchG.rotation.set(0, 0, rad(val('pitch'))); // +pitch raises the nose
+}
+
+ids.forEach(id => {
+  const r = document.getElementById(id), n = document.getElementById(id + 'N');
+  r.addEventListener('input', () => { n.value = r.value; updateGimbal(); schedule(); });
+  n.addEventListener('input', () => { r.value = n.value; updateGimbal(); schedule(); });
+});
+['x0','y0','z0','dist'].forEach(id => document.getElementById(id).addEventListener('input', schedule));
+
+document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+  const [ro, pi, ya, d] = b.dataset.p.split(',');
+  setAngle('roll', ro); setAngle('pitch', pi); setAngle('yaw', ya);
+  document.getElementById('dist').value = d;
+  ['x0','y0','z0'].forEach(id => document.getElementById(id).value = 0);
+  updateGimbal(); compute();
+}));
+function setAngle(id, v){ document.getElementById(id).value = v; document.getElementById(id + 'N').value = v; }
+
+let timer = null;
+function schedule(){ clearTimeout(timer); timer = setTimeout(compute, 120); }
+
+const f = x => (Math.abs(x) < 1e-9 ? 0 : x);
+const vec = v => '[' + v.map(x => f(x).toFixed(3)).join(', ') + ']';
+const pt  = v => '(' + v.map(x => f(x).toFixed(1)).join(', ') + ')';
+
+function matrixHTML(title, M){
+  return '<div class="t">' + title + '</div><table>' +
+    M.map(r => '<tr>' + r.map(x => '<td>' + f(x).toFixed(4) + '</td>').join('') + '</tr>').join('') +
+    '</table>';
+}
+
+async function compute(){
+  const body = {roll: val('roll'), pitch: val('pitch'), yaw: val('yaw'),
+                x0: val('x0'), y0: val('y0'), z0: val('z0'), distance: val('dist')};
+  try{
+    const res = await fetch('/api/compute', {method:'POST', headers:{'Content-Type':'application/json'},
+                                             body: JSON.stringify(body)});
+    const r = await res.json();
+    document.getElementById('status').textContent = '✓ Calculated by Python (NumPy)';
+    show(r);
+  }catch(e){
+    document.getElementById('status').textContent = 'Waking up the Python server… please wait a few seconds.';
+    setTimeout(compute, 2500);
+  }
+}
+
+function show(r){
+  document.getElementById('vnew').textContent = vec(r.V_new);
+  document.getElementById('heading').textContent = r.heading_deg.toFixed(1) + '°';
+  document.getElementById('climb').textContent = r.climb_deg.toFixed(1) + '°';
+  document.getElementById('lock').style.display = r.gimbal_lock_warning ? 'block' : 'none';
+
+  document.getElementById('mRx').innerHTML = matrixHTML('<span style="color:var(--roll)">Rx(φ): Roll</span>', r.Rx);
+  document.getElementById('mRy').innerHTML = matrixHTML('<span style="color:var(--pitch)">Ry(θ): Pitch</span>', r.Ry);
+  document.getElementById('mRz').innerHTML = matrixHTML('<span style="color:var(--yaw)">Rz(ψ): Yaw</span>', r.Rz);
+  document.getElementById('mR').innerHTML  = matrixHTML('<b>R = Rz·Rx·Ry</b>', r.R);
+  document.getElementById('check').innerHTML =
+    'Check: det(R) = ' + r.det_R.toFixed(4) + ' and RᵀR = I is ' +
+    (r.is_orthogonal ? '<span class="ok">true</span>' : 'false') +
+    '. A true rotation never stretches or squashes the aircraft.';
+
+  document.getElementById('pstart').textContent = pt(r.start);
+  document.getElementById('pend').textContent = pt(r.end);
+  const a = r.altitude_change;
+  document.getElementById('alt').textContent = (a > 0 ? 'climbed ' : a < 0 ? 'descended ' : '') + Math.abs(a).toFixed(1) + ' m';
+  document.getElementById('dd').textContent = r.distance + ' m';
+
+  document.getElementById('vours').textContent = vec(r.V_new);
+  document.getElementById('vother').textContent = vec(r.V_other_order);
+  document.getElementById('orderNote').textContent = r.order_changes_result
+    ? 'Same angles, different answer. Matrix multiplication is not commutative, so the order of rotations matters.'
+    : 'For these angles both orders give the same answer. Try the "Climbing turn" preset to see them differ.';
+
+  const v = r.V_new;   // NED -> three.js
+  pointArrow(new THREE.Vector3(v[0], -v[2], v[1]).normalize());
+}
+
+updateGimbal();
+compute();
+</script>
+</body>
+</html>

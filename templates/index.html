@@ -49,6 +49,16 @@
              padding:2px 4px;border-collapse:separate;border-spacing:6px 2px}
   .mat td{text-align:right;min-width:48px}
   .wide{grid-column:1 / -1}
+  .tabs{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:2}
+  .tabs button{background:rgba(11,18,32,.85);font-size:.85rem;padding:7px 12px}
+  .tabs button.on{background:var(--yaw);border-color:var(--yaw);color:#fff}
+  .legs{margin:8px 0 0;padding-left:22px;font-size:.76rem;font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+  .legs li{margin:3px 0}
+  .legs b{color:var(--text)}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .primary{background:var(--yaw);border-color:var(--yaw);color:#fff;font-weight:600}
+  .chk{font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:8px}
+  @media (max-width:520px){ .legend{display:none} }
   .eq{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;background:var(--bg);
       border-radius:8px;padding:6px 10px;margin:6px 0}
   .inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -77,11 +87,22 @@
 
 <main>
   <section id="view">
-    <div class="legend">
+    <div class="tabs">
+      <button id="tabG" class="on">Gimbal</button>
+      <button id="tabT">Flight trajectory</button>
+    </div>
+    <div class="legend" id="legendG">
       <div><span class="dot" style="background:var(--yaw)"></span>Outer frame: Yaw ψ (Z-axis)</div>
       <div><span class="dot" style="background:var(--roll)"></span>Middle frame: Roll φ (X-axis)</div>
       <div><span class="dot" style="background:var(--pitch)"></span>Inner frame: Pitch θ (Y-axis)</div>
       <div><span class="dot" style="background:var(--vec)"></span>Direction vector V′</div>
+    </div>
+    <div class="legend" id="legendT" style="display:none">
+      <div><span class="dot" style="background:#4f8cff"></span>Flight path (legs added)</div>
+      <div><span class="dot" style="background:var(--vec)"></span>Current leg P → P′ (dashed)</div>
+      <div><span class="dot" style="background:#9aa8c4"></span>Shadow on the ground</div>
+      <div><span class="dot" style="background:#ffffff"></span>Waypoints</div>
+      <div id="gridScale" style="color:var(--muted)"></div>
     </div>
     <div class="hint">Drag to rotate the view · scroll / pinch to zoom</div>
   </section>
@@ -123,7 +144,7 @@
         <div class="stat"><span>Heading (from North / X)</span><b id="heading">0°</b></div>
         <div class="stat"><span>Climb angle</span><b id="climb">0°</b></div>
       </div>
-      <div class="warn" id="lock">⚠ Roll is at ±90°. The Pitch and Yaw axes now line up, so one degree of freedom is lost. This is called <b>gimbal lock</b>.</div>
+      <div class="warn" id="lock">⚠ Roll is at ±90°. The Pitch and Yaw axes now line up, so one degree of freedom is lost. This is called <b>gimbal lock</b>. See section 6.</div>
     </div>
 
     <div class="card">
@@ -155,12 +176,58 @@
     </div>
 
     <div class="card">
+      <h2>4b. Flight trajectory: joining legs together</h2>
+      <p class="note" style="margin-top:0">A real flight is many straight legs. Set the angles and distance for this leg, then add it. The next leg starts where this one ends:</p>
+      <div class="eq">P₁ = P₀ + d₁·V₁′ &nbsp;→&nbsp; P₂ = P₁ + d₂·V₂′ &nbsp;→ …</div>
+      <div class="row">
+        <button class="primary" id="addLeg">+ Add this leg</button>
+        <button id="demoFlight">Demo flight</button>
+        <button id="undoLeg">Undo last leg</button>
+        <button id="clearLegs">Clear</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="stretch"> Stretch height ×5 in the 3D view (easier to see climbs)</label>
+      <div class="stats">
+        <div class="stat"><span>Legs flown</span><b id="tLegs">0</b></div>
+        <div class="stat"><span>Total distance flown</span><b id="tDist">0 m</b></div>
+        <div class="stat"><span>Height gained (start → end)</span><b id="tAlt">0 m</b></div>
+        <div class="stat"><span>Highest point above start</span><b id="tMax">0 m</b></div>
+        <div class="stat wide"><span>Straight-line distance start → end: √(Δx² + Δy² + Δz²)</span><b id="tDisp">0 m</b></div>
+      </div>
+      <ol class="legs" id="legList"></ol>
+      <p class="note">Positions calculated by Python. Open the <b>Flight trajectory</b> tab on the 3D view to see the path.</p>
+    </div>
+
+    <div class="card">
       <h2>5. Does the order of rotation matter?</h2>
       <div class="stats">
         <div class="stat"><span>Our order: Rz·Rx·Ry·V</span><b id="vours">[1, 0, 0]</b></div>
         <div class="stat"><span>Other order: Rx·Ry·Rz·V</span><b id="vother">[1, 0, 0]</b></div>
       </div>
       <p class="note" id="orderNote"></p>
+    </div>
+
+    <div class="card">
+      <h2>6. Gimbal lock: when a gimbal loses a direction</h2>
+      <p class="note" style="color:var(--text);font-size:.85rem;margin-top:0">
+        A gimbal has three rings, so it should be able to turn in three independent ways.
+        But if the <span style="color:var(--roll)">middle (Roll) ring</span> turns to <b>90°</b>, the
+        <span style="color:var(--pitch)">inner (Pitch) axis</span> ends up lined up with the
+        <span style="color:var(--yaw)">outer (Yaw) axis</span>. Now pitch and yaw make the <b>same</b> movement,
+        and one way of turning is lost. This is called <b>gimbal lock</b>.
+      </p>
+      <div class="eq">At φ = 90°:&nbsp; R = Rz(ψ)·Rx(90°)·Ry(θ) = Rz(ψ + θ)·Rx(90°)</div>
+      <p class="note" style="margin-top:0">Pitch and yaw simply add together, so only their total matters.</p>
+      <p class="note" style="color:var(--text)"><b>Try it:</b> press both buttons and compare matrix R in section 3. They are identical.</p>
+      <div class="presets" style="margin-top:8px">
+        <button data-p="90,30,0,1000">Roll 90° + Pitch 30°</button>
+        <button data-p="90,0,30,1000">Roll 90° + Yaw 30°</button>
+        <button data-p="0,30,0,1000">Normal: Pitch 30° only</button>
+      </div>
+      <p class="note">With roll at 90°, "pitching" no longer lifts the nose. It swings the aircraft sideways, just like yaw.
+        Watch the green ring's pins line up with the blue ring's pins in the 3D view.</p>
+      <p class="note" style="color:var(--text)"><b>In real life:</b> during Apollo 11, the crew had to avoid
+        orientations that would lock the spacecraft's guidance gimbals. Modern aircraft, drones and satellites avoid the problem by storing
+        orientation with the full rotation matrix or with <b>quaternions</b> (4-number rotations) instead of three separate angles.</p>
     </div>
   </section>
 </main>
@@ -275,14 +342,120 @@ const vArrow = new THREE.Group(); scene.add(vArrow);
 function pointArrow(dir){ vArrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir); }
 pointArrow(new THREE.Vector3(1,0,0));
 
+// ------------------------------------------------------------
+// Second 3D scene: the flight trajectory
+// ------------------------------------------------------------
+const tScene = new THREE.Scene();
+tScene.background = new THREE.Color(0x0b1220);
+tScene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const tSun = new THREE.DirectionalLight(0xffffff, 0.8); tSun.position.set(5, 10, 7); tScene.add(tSun);
+const tCam = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+tCam.position.set(-9, 8, 13);
+const tCtrl = new THREE.OrbitControls(tCam, renderer.domElement);
+tCtrl.enableDamping = true; tCtrl.enabled = false;
+const tGroup = new THREE.Group(); tScene.add(tGroup);
+let mode = 'gimbal';
+
+function sprite(text, color, pos, scale){
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = 'bold 34px system-ui, sans-serif'; g.fillStyle = color;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 32);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false}));
+  const k = scale || 1; s.scale.set(2*k, 0.5*k, 1); s.position.copy(pos); return s;
+}
+function rod(a, b, r, mat){
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  if (len < 1e-6) return null;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.normalize());
+  return m;
+}
+function thinLine(pts, color, dashed){
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = dashed ? new THREE.LineDashedMaterial({color, dashSize:0.25, gapSize:0.18})
+                     : new THREE.LineBasicMaterial({color});
+  const l = new THREE.Line(geo, mat); if (dashed) l.computeLineDistances(); return l;
+}
+
+let legs = [], trajStart = null, trajData = null, lastR = null;
+
+function rebuildTraj(){
+  while (tGroup.children.length) tGroup.remove(tGroup.children[0]);
+  const ex = document.getElementById('stretch').checked ? 5 : 1;
+  const path = trajData ? trajData.points : [];
+  const prev = lastR ? [lastR.start, lastR.end] : [];
+  const all = path.concat(prev);
+  if (!all.length) return;
+
+  // Fit everything into about 12 units, centred
+  const min = [0,1,2].map(i => Math.min(...all.map(p => p[i])));
+  const max = [0,1,2].map(i => Math.max(...all.map(p => p[i])));
+  const c = min.map((m, i) => (m + max[i]) / 2);
+  const span = Math.max(max[0]-min[0], max[1]-min[1], (max[2]-min[2])*ex, 1);
+  const s = 12 / span;
+  const T = p => new THREE.Vector3((p[0]-c[0])*s, -(p[2]-c[2])*s*ex, (p[1]-c[1])*s);
+  const groundY = -(Math.max(max[2], 0) - c[2])*s*ex - 0.02;   // lowest point (or start height)
+
+  const grid = new THREE.GridHelper(16, 16, 0x2a3a5c, 0x1a2640); grid.position.y = groundY; tGroup.add(grid);
+  const o = new THREE.Vector3(-7.5, groundY, -7.5);
+  tGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0), o, 2.2, 0x8ea2c8, 0.3, 0.18));
+  tGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0,0,1), o, 2.2, 0x8ea2c8, 0.3, 0.18));
+  tGroup.add(sprite('North (X)', '#b9c6e0', o.clone().add(new THREE.Vector3(3.4, 0.2, 0)), 1.5));
+  tGroup.add(sprite('East (Y)', '#b9c6e0', o.clone().add(new THREE.Vector3(0, 0.2, 3.4)), 1.5));
+  document.getElementById('gridScale').textContent = '1 grid square ≈ ' + Math.round(span/12) + ' m' + (ex > 1 ? ' (height ×5)' : '');
+
+  const blue = new THREE.MeshStandardMaterial({color:0x4f8cff, emissive:0x10306a});
+  const white = new THREE.MeshStandardMaterial({color:0xffffff});
+  const vp = path.map(T);
+  for (let i = 0; i < vp.length - 1; i++){ const m = rod(vp[i], vp[i+1], 0.07, blue); if (m) tGroup.add(m); }
+  vp.forEach((v, i) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 0.18 : 0.13, 16, 16), white);
+    b.position.copy(v); tGroup.add(b);
+    tGroup.add(thinLine([v, new THREE.Vector3(v.x, groundY, v.z)], 0x3a4866, true));   // drop line
+    if (i > 0) tGroup.add(sprite('P' + i, '#ffffff', v.clone().add(new THREE.Vector3(0, 0.75, 0)), 1.4));
+  });
+  if (vp.length) tGroup.add(sprite('Start P₀', '#ffffff', vp[0].clone().add(new THREE.Vector3(0, 0.8, 0)), 1.6));
+  if (vp.length > 1) tGroup.add(thinLine(vp.map(v => new THREE.Vector3(v.x, groundY + 0.01, v.z)), 0x9aa8c4)); // shadow
+
+  if (prev.length){
+    const a = T(prev[0]), b = T(prev[1]);
+    tGroup.add(thinLine([a, b], 0xffb020, true));
+    const dir = new THREE.Vector3(lastR.V_new[0], -lastR.V_new[2]*ex, lastR.V_new[1]).normalize();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 16),
+                 new THREE.MeshStandardMaterial({color:0xffb020, emissive:0x5a3a00}));
+    cone.position.copy(b); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir); tGroup.add(cone);
+    tGroup.add(sprite('P′', '#ffb020', b.clone().add(new THREE.Vector3(0, 0.8, 0)), 1.4));
+    if (!vp.length) tGroup.add(sprite('P', '#ffffff', a.clone().add(new THREE.Vector3(0, 0.8, 0)), 1.4));
+  }
+}
+
+function setMode(m){
+  mode = m;
+  document.getElementById('tabG').classList.toggle('on', m === 'gimbal');
+  document.getElementById('tabT').classList.toggle('on', m === 'traj');
+  document.getElementById('legendG').style.display = m === 'gimbal' ? '' : 'none';
+  document.getElementById('legendT').style.display = m === 'traj' ? '' : 'none';
+  controls.enabled = m === 'gimbal'; tCtrl.enabled = m === 'traj';
+}
+document.getElementById('tabG').addEventListener('click', () => setMode('gimbal'));
+document.getElementById('tabT').addEventListener('click', () => setMode('traj'));
+
 function resize(){
   const w = view.clientWidth, h = view.clientHeight;
-  renderer.setSize(w, h); camera.aspect = w/h;
-  camera.fov = w/h < 1 ? 62 : 45;          // zoom out on narrow phone screens
-  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  for (const cam of [camera, tCam]){
+    cam.aspect = w/h; cam.fov = w/h < 1 ? 62 : 45;   // zoom out on narrow phone screens
+    cam.updateProjectionMatrix();
+  }
 }
 window.addEventListener('resize', resize); resize();
-(function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+(function loop(){
+  requestAnimationFrame(loop);
+  if (mode === 'traj'){ tCtrl.update(); renderer.render(tScene, tCam); }
+  else { controls.update(); renderer.render(scene, camera); }
+})();
 
 // ------------------------------------------------------------
 // Controls -> gimbal + Python
@@ -308,7 +481,7 @@ document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', (
   const [ro, pi, ya, d] = b.dataset.p.split(',');
   setAngle('roll', ro); setAngle('pitch', pi); setAngle('yaw', ya);
   document.getElementById('dist').value = d;
-  ['x0','y0','z0'].forEach(id => document.getElementById(id).value = 0);
+  if (!legs.length) ['x0','y0','z0'].forEach(id => document.getElementById(id).value = 0);  // keep the path's end as start
   updateGimbal(); compute();
 }));
 function setAngle(id, v){ document.getElementById(id).value = v; document.getElementById(id + 'N').value = v; }
@@ -370,7 +543,61 @@ function show(r){
 
   const v = r.V_new;   // NED -> three.js
   pointArrow(new THREE.Vector3(v[0], -v[2], v[1]).normalize());
+  lastR = r; rebuildTraj();
 }
+
+// ------------------------------------------------------------
+// Flight trajectory: legs list -> Python /api/trajectory
+// ------------------------------------------------------------
+async function python(url, body){
+  const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  return res.json();
+}
+function setStart(p){ ['x0','y0','z0'].forEach((id, i) => document.getElementById(id).value = +p[i].toFixed(2)); }
+
+async function updateTrajectory(){
+  if (!legs.length){ trajData = null; trajStart = null; }
+  else trajData = await python('/api/trajectory', {x0:trajStart[0], y0:trajStart[1], z0:trajStart[2], legs});
+  const t = trajData || {points:[], legs:[], total_distance:0, altitude_change:0, max_height:0, displacement:0};
+  document.getElementById('tLegs').textContent = legs.length;
+  document.getElementById('tDist').textContent = t.total_distance.toFixed(1) + ' m';
+  const a = t.altitude_change;
+  document.getElementById('tAlt').textContent = (a > 0 ? '+' : '') + a.toFixed(1) + ' m';
+  document.getElementById('tMax').textContent = t.max_height.toFixed(1) + ' m';
+  document.getElementById('tDisp').textContent = t.displacement.toFixed(1) + ' m';
+  document.getElementById('legList').innerHTML = legs.map((L, i) =>
+    '<li>roll ' + L.roll + '°, pitch ' + L.pitch + '°, yaw ' + L.yaw + '°, ' + L.distance + ' m → <b>P' + (i+1) + ' = ' +
+    pt(t.legs[i].end) + '</b></li>').join('');
+  if (trajData) setStart(trajData.points[trajData.points.length - 1]);
+  else setStart([0,0,0]);
+  await compute();
+}
+
+document.getElementById('addLeg').addEventListener('click', async () => {
+  if (!legs.length) trajStart = [val('x0'), val('y0'), val('z0')];
+  legs.push({roll: val('roll'), pitch: val('pitch'), yaw: val('yaw'), distance: val('dist')});
+  setMode('traj');
+  await updateTrajectory();
+});
+document.getElementById('undoLeg').addEventListener('click', () => { legs.pop(); updateTrajectory(); });
+document.getElementById('clearLegs').addEventListener('click', () => { legs = []; updateTrajectory(); });
+document.getElementById('stretch').addEventListener('change', rebuildTraj);
+
+document.getElementById('demoFlight').addEventListener('click', async () => {
+  // Take off north, climbing turn, cruise east, turn south and descend
+  legs = [
+    {roll: 0,   pitch: 8,  yaw: 0,   distance: 2500},
+    {roll: 20,  pitch: 5,  yaw: 45,  distance: 2000},
+    {roll: 0,   pitch: 0,  yaw: 90,  distance: 3000},
+    {roll: 20,  pitch: 0,  yaw: 150, distance: 2000},
+    {roll: 0,   pitch: -6, yaw: 180, distance: 2500},
+  ];
+  trajStart = [0, 0, 0];
+  setAngle('roll', 0); setAngle('pitch', -3); setAngle('yaw', -150);
+  document.getElementById('dist').value = 1500;
+  updateGimbal(); setMode('traj');
+  await updateTrajectory();
+});
 
 updateGimbal();
 compute();

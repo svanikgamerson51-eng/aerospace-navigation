@@ -129,6 +129,43 @@ def solve(roll_deg, pitch_deg, yaw_deg,
 
 
 # ---------------------------------------------------------------
+# 4. Flight trajectory: several legs joined end to end
+#    Each leg: fly distance d in the direction V' given by its angles.
+#    P1 = P0 + d1·V1',  P2 = P1 + d2·V2',  ...
+# ---------------------------------------------------------------
+def trajectory(legs, start=(0.0, 0.0, 0.0)):
+    P = np.array(start, dtype=float)
+    P0 = P.copy()
+    points = [P.copy()]
+    leg_info = []
+    total = 0.0
+    for leg in legs:
+        R = combined_matrix(leg["roll"], leg["pitch"], leg["yaw"])
+        V = R @ np.array([1.0, 0.0, 0.0])
+        d = float(leg["distance"])
+        P = P + d * V
+        points.append(P.copy())
+        total += d
+        leg_info.append({
+            "end": clean(P, 2).tolist(),
+            "V_new": clean(V).tolist(),
+            "heading_deg": round(float((np.degrees(np.arctan2(V[1], V[0])) + 360) % 360), 1),
+            "climb_deg": round(float(np.degrees(np.arcsin(np.clip(-V[2], -1, 1)))), 1) + 0.0,
+        })
+    pts = np.array(points)
+    heights = -(pts[:, 2] - P0[2])          # height above the start (−Z is up)
+    displacement = float(np.linalg.norm(P - P0))  # √(Δx² + Δy² + Δz²)
+    return {
+        "points": clean(pts, 2).tolist(),
+        "legs": leg_info,
+        "total_distance": round(total, 2),
+        "altitude_change": round(float(heights[-1]), 2) + 0.0,
+        "max_height": round(float(heights.max()), 2) + 0.0,
+        "displacement": round(displacement, 2),
+    }
+
+
+# ---------------------------------------------------------------
 # Terminal version (backup if there is no internet at the exhibition)
 # ---------------------------------------------------------------
 def _print_matrix(name, M):

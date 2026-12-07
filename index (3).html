@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Geometry &amp; Rotational Matrices in Aerospace Navigation</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --card:#16223b; --line:#24324f;
+    --text:#e6edf7; --muted:#93a4c3;
+    --roll:#ef5350; --pitch:#43c47a; --yaw:#4f8cff; --vec:#ffb020;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:6px 10px;font-size:.8rem;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--yaw)}
+  .primary{background:var(--yaw);border-color:var(--yaw);color:#fff;font-weight:600}
+
+  /* ---------- 1. Hero ---------- */
+  .hero{position:relative;min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        text-align:center;padding:60px 20px 80px;overflow:hidden;
+        background:radial-gradient(ellipse at 50% 30%,#18284a 0%,var(--bg) 70%)}
+  .hero::before{content:"";position:absolute;inset:0;opacity:.35;pointer-events:none;
+        background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+        background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);
+        mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
+  .hero > *{position:relative}
+  .kicker{display:inline-block;font-size:.78rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);
+          border:1px solid var(--line);border-radius:999px;padding:6px 14px;margin-bottom:22px;background:rgba(17,26,46,.7)}
+  .hero h1{margin:0 auto;max-width:900px;font-size:clamp(1.8rem,5vw,3.3rem);line-height:1.15;font-weight:800}
+  .hero h1 .grad{background:linear-gradient(90deg,var(--yaw),var(--roll),var(--pitch));
+        -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .lead{max-width:640px;margin:20px auto 0;color:var(--muted);font-size:clamp(.95rem,2.2vw,1.1rem);line-height:1.6}
+  .hero .formula{margin:22px auto 0;font-family:ui-monospace,Consolas,monospace;font-size:clamp(.72rem,3.3vw,1.1rem);white-space:nowrap;
+        background:rgba(17,26,46,.8);border:1px solid var(--line);border-radius:10px;padding:10px 16px;display:inline-block}
+  .hero .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+  .hero .cta a{text-decoration:none;font-weight:600;font-size:.95rem;padding:12px 20px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
+  .hero .cta a.go{background:var(--yaw);border-color:var(--yaw);color:#fff}
+  .hero .school{margin-top:26px;font-size:.85rem;color:var(--muted)}
+  .scroll{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:.8rem;
+          animation:bob 1.8s ease-in-out infinite;text-decoration:none}
+  @keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,6px)}}
+  .flyby{position:absolute;top:18%;left:-80px;width:56px;opacity:.55;animation:fly 14s linear infinite}
+  @keyframes fly{0%{transform:translate(0,0) rotate(-8deg)}100%{transform:translate(calc(100vw + 160px),-60px) rotate(-8deg)}}
+  @media (prefers-reduced-motion:reduce){.flyby,.scroll{animation:none}.flyby{display:none}}
+
+  /* ---------- shared section styles ---------- */
+  .block{max-width:1200px;margin:0 auto;padding:64px 20px 8px}
+  .sec-tag{text-align:center;font-size:.75rem;letter-spacing:2px;text-transform:uppercase;color:var(--vec);margin-bottom:8px}
+  .sec-title{text-align:center;font-size:clamp(1.4rem,3.5vw,2rem);margin:0 0 8px}
+  .sec-sub{text-align:center;color:var(--muted);max-width:680px;margin:0 auto 28px;line-height:1.6;font-size:.95rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .card h2{font-size:.95rem;margin:0 0 8px}
+  .card p.note{color:var(--muted);font-size:.8rem;margin:6px 0 0}
+  .grid{display:grid;gap:14px}
+
+  /* ---------- 2. Key concepts ---------- */
+  .concepts{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .concept{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;position:relative;overflow:hidden}
+  .concept::after{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:var(--c,var(--yaw))}
+  .concept .ico{font-size:1.6rem;margin-bottom:8px}
+  .concept h3{margin:0 0 6px;font-size:1rem}
+  .concept p{margin:0;color:var(--muted);font-size:.86rem;line-height:1.55}
+  .concept .mini{margin-top:10px;font-family:ui-monospace,Consolas,monospace;font-size:.8rem;color:var(--text);
+                 background:var(--bg);border-radius:8px;padding:6px 8px}
+
+  /* ---------- 3. IMU / INS ---------- */
+  .imu-wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+  .imu-board{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+  .imu-board svg{width:100%;max-width:420px;height:auto}
+  .imu-board .cap{color:var(--muted);font-size:.8rem;margin-top:6px}
+  .sensors{display:grid;gap:10px}
+  .sensor{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:12px 14px;
+          transition:transform .15s,border-color .15s}
+  .sensor:hover,.sensor.lit{transform:translateX(4px)}
+  .sensor h3{margin:0 0 4px;font-size:.98rem;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .sensor h3 small{color:var(--c);font-weight:600;font-size:.75rem}
+  .sensor p{margin:0;color:var(--muted);font-size:.85rem;line-height:1.5}
+  .ins{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .ins h3{margin:0 0 4px;font-size:1.1rem}
+  .ins > p{margin:0 0 14px;color:var(--muted);font-size:.88rem;line-height:1.55}
+  .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
+  .fbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+  .fbox b{display:block;margin-bottom:4px}
+  .fbox span{color:var(--muted);font-size:.8rem;line-height:1.5;display:block}
+  .fbox code{display:block;margin-top:6px;font-family:ui-monospace,Consolas,monospace;font-size:.78rem;color:var(--vec)}
+  .farrow{display:flex;align-items:center;justify-content:center;color:var(--vec);font-size:1.4rem}
+  .ins-notes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .ins-notes div{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.84rem;line-height:1.5;color:var(--muted)}
+  .ins-notes b{color:var(--text)}
+
+  /* ---------- 4. Model lab ---------- */
+  .lab{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);border:1px solid var(--line);border-radius:14px;overflow:clip}
+  .stage{position:sticky;top:0;align-self:start;height:100vh;z-index:3;background:var(--bg)}
+  #view{position:absolute;inset:0}
+  #view canvas{display:block}
+  .legend{position:absolute;left:12px;top:12px;background:rgba(11,18,32,.82);
+          border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.8rem;line-height:1.7}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .hint{position:absolute;right:12px;bottom:10px;color:var(--muted);font-size:.75rem}
+  .tabs{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:2}
+  .tabs button{background:rgba(11,18,32,.85);font-size:.85rem;padding:7px 12px}
+  .tabs button.on{background:var(--yaw);border-color:var(--yaw);color:#fff}
+  .hud{position:absolute;left:12px;top:12px;background:rgba(11,18,32,.82);border:1px solid var(--line);
+       border-radius:10px;padding:8px 12px;font-size:.8rem;line-height:1.7}
+  .hud b{font-family:ui-monospace,Consolas,monospace;margin-left:4px}
+  .flybar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .flybar button{font-size:.9rem;padding:9px 14px;min-height:40px}
+  .speed{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted);
+         background:rgba(11,18,32,.85);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+  .speed input{width:110px}
+  .groundwarn{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:#3a2a0b;border:1px solid #8a6110;
+       color:#ffd27a;border-radius:8px;padding:8px 12px;font-size:.85rem;display:none}
+  #panel{background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 20px}
+  .slider{margin:10px 0}
+  .slider label{display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:4px}
+  .slider input[type=range]{width:100%}
+  .slider input[type=number]{width:70px;background:var(--bg);color:var(--text);border:1px solid var(--line);
+       border-radius:6px;padding:2px 6px;text-align:right}
+  #roll{accent-color:var(--roll)} #pitch{accent-color:var(--pitch)} #yaw{accent-color:var(--yaw)}
+  .presets{display:flex;flex-wrap:wrap;gap:6px}
+  .traj{width:100%;margin-top:10px;padding:10px;font-size:.9rem}
+  .big{font-size:1.25rem;font-weight:600;color:var(--vec);font-family:ui-monospace,Consolas,monospace}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .stat{background:var(--bg);border-radius:8px;padding:6px 10px}
+  .stat span{display:block;color:var(--muted);font-size:.72rem}
+  .stat b{font-family:ui-monospace,Consolas,monospace;font-size:.95rem}
+  .mat{font-family:ui-monospace,Consolas,monospace;font-size:.75rem;overflow-x:auto}
+  .mat .t{font-family:system-ui,sans-serif;font-size:.8rem;margin-bottom:3px}
+  .mat table,.mtx{border-left:2px solid var(--muted);border-right:2px solid var(--muted);border-radius:4px;
+             padding:2px 4px;border-collapse:separate;border-spacing:6px 2px}
+  .mat td,.mtx td{text-align:right;min-width:48px}
+  .mat .sub{font-family:system-ui,sans-serif;font-size:.74rem;color:var(--muted);margin-bottom:4px;line-height:1.4}
+  .mat td.hi,.mtx td.hi{color:var(--vec);font-weight:700}
+  .mats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .sym td{min-width:auto;text-align:center;padding:0 2px;font-size:.72rem;white-space:nowrap}
+  #panel .mats3 .mat table{border-spacing:4px 2px;padding:2px}
+  #panel .mats3 .mat td{min-width:0;font-size:.7rem}
+  .rbox{background:var(--bg);border-radius:10px;padding:10px 12px}
+  .eq{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;background:var(--bg);
+      border-radius:8px;padding:6px 10px;margin:6px 0}
+  .eq.words{font-family:system-ui,sans-serif;font-weight:600;font-size:.92rem}
+  .simple{background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:.84rem;line-height:1.5}
+  .result{background:rgba(67,196,122,.1);border:1px solid rgba(67,196,122,.35);border-radius:8px;padding:8px 10px;
+          font-size:.85rem;line-height:1.5;margin-top:8px}
+  .inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .inputs label{font-size:.72rem;color:var(--muted)}
+  .inputs input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);
+                border-radius:6px;padding:4px 6px}
+  .warn{background:#3a2a0b;border:1px solid #8a6110;color:#ffd27a;border-radius:8px;padding:8px 10px;
+        font-size:.8rem;margin-top:8px;display:none}
+  .ok{color:#43c47a}
+  #status{font-size:.75rem;color:var(--muted);margin-bottom:8px}
+  .step-no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+           background:var(--yaw);color:#fff;font-size:.75rem;margin-right:6px;vertical-align:1px}
+
+  /* ---------- 5. Worked example ---------- */
+  .stages{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .stg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative}
+  .stg .badge{display:inline-block;font-size:.72rem;font-weight:700;background:var(--bg);border:1px solid var(--line);
+              border-radius:999px;padding:3px 10px;margin-bottom:8px}
+  .stg h3{margin:0 0 2px;font-size:.98rem}
+  .stg .what{color:var(--muted);font-size:.8rem;margin-bottom:8px}
+  .stg svg{display:block;margin:6px auto 8px;width:120px;height:70px}
+  .stg .fm{font-family:ui-monospace,Consolas,monospace;font-size:.78rem;color:var(--muted);margin-bottom:6px}
+  .stg .mtx{font-family:ui-monospace,Consolas,monospace;font-size:.74rem;margin:0 auto}
+  .stg .mtx td{min-width:40px}
+  .stg .dir{margin-top:10px;background:var(--bg);border-radius:8px;padding:6px 8px;font-size:.78rem}
+  .stg .dir b{font-family:ui-monospace,Consolas,monospace;color:var(--vec)}
+  .stg:not(:last-child)::after{content:"➜";position:absolute;right:-13px;top:50%;transform:translateY(-50%);
+        color:var(--vec);font-size:1rem;z-index:1}
+  .final{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;
+         display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:center}
+  .mult{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-family:ui-monospace,Consolas,monospace;font-size:.85rem}
+  .mult .mtx{font-size:.8rem}
+  .words-box{font-size:.9rem;line-height:1.6}
+  .words-box li{margin-bottom:4px}
+
+  /* ---------- 6. Gimbal lock ---------- */
+  .lockbox{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+  .lockbox .card{margin:0;padding:18px}
+  .lockbox p{font-size:.9rem;line-height:1.6;margin:0 0 10px}
+  .fix{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+  .fix li{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.86rem;line-height:1.5;color:var(--muted)}
+  .fix li b{color:var(--text)}
+
+  /* ---------- 7. Applications ---------- */
+  .apps{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+  .app{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .app .ico{font-size:1.6rem}
+  .app h3{margin:6px 0 4px;font-size:1rem}
+  .app p{margin:0;color:var(--muted);font-size:.85rem;line-height:1.55}
+  .app .uses{margin-top:8px;font-size:.78rem;color:var(--vec)}
+
+  /* ---------- Footer ---------- */
+  .foot{margin-top:72px;border-top:1px solid var(--line);background:linear-gradient(180deg,var(--panel),var(--bg))}
+  .foot-in{max-width:1100px;margin:0 auto;padding:40px 20px 18px}
+  .foot-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;align-items:start}
+  .fcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .fcard h3{margin:0 0 4px;font-size:1.1rem}
+  .fcard .muted{color:var(--muted);font-size:.86rem;margin:0 0 14px;line-height:1.5}
+  .likebtn{display:flex;align-items:center;gap:10px;font-size:1.05rem;font-weight:700;padding:12px 20px;border-radius:999px;
+           border:1px solid var(--roll);color:var(--text);background:rgba(239,83,80,.08);transition:transform .15s,background .15s}
+  .likebtn:hover{background:rgba(239,83,80,.18)}
+  .likebtn .heart{font-size:1.3rem;color:var(--roll);display:inline-block}
+  .likebtn.liked{background:var(--roll);color:#fff;cursor:default}
+  .likebtn.liked .heart{color:#fff}
+  .likebtn.pop .heart{animation:pop .45s ease}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.5)}100%{transform:scale(1)}}
+  .counts{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .count{flex:1;min-width:0;background:var(--bg);border-radius:12px;padding:10px 12px;text-align:center}
+  .count b{display:block;font-size:1.5rem;font-family:ui-monospace,Consolas,monospace}
+  .count span{color:var(--muted);font-size:.75rem}
+  .share{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .share b{display:block;font-size:.9rem}
+  .share span{color:var(--muted);font-size:.8rem}
+  .share button{font-size:.88rem;padding:8px 14px;border-radius:999px;white-space:nowrap}
+  .form-row{margin-bottom:12px}
+  .form-row label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:5px}
+  .form-row input,.form-row textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);
+       border-radius:10px;padding:9px 11px;font-family:inherit;font-size:.9rem}
+  .form-row textarea{min-height:70px;resize:vertical}
+  .form-row input:focus,.form-row textarea:focus{outline:none;border-color:var(--yaw)}
+  .stars{display:flex;gap:4px}
+  .stars button{font-size:1.6rem;line-height:1;background:none;border:none;padding:2px;color:#3a4766;cursor:pointer}
+  .stars button.on{color:var(--vec)}
+  .stars-label{font-size:.8rem;color:var(--muted);margin-left:8px;align-self:center}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .send{width:100%;padding:12px;font-size:.95rem;border-radius:10px}
+  .formmsg{font-size:.85rem;margin-top:10px;min-height:1.2em}
+  .formmsg.err{color:#ff8a80}
+  .thanks{text-align:center;padding:24px 10px}
+  .thanks .big-ico{font-size:2.4rem}
+  .brandline{text-align:center;padding:30px 10px 6px}
+  .brandline .brand{font-size:1.7rem;font-weight:800;letter-spacing:.5px;
+       background:linear-gradient(90deg,var(--yaw),var(--roll),var(--pitch));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brandline .tag{color:var(--muted);font-size:.88rem;margin-top:2px}
+  .brandline .made{font-size:.88rem;margin-top:12px}
+  .brandline .links{margin-top:14px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:.82rem}
+  .brandline .links a{color:var(--muted);text-decoration:none}
+  .brandline .links a:hover{color:var(--text)}
+  .copy{text-align:center;color:#5d6b88;font-size:.75rem;padding:10px 0 4px}
+
+  /* ---------- Phones / tablets ---------- */
+  @media (max-width:980px){
+    .stages{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .stg:nth-child(2)::after{display:none}
+    .final{grid-template-columns:minmax(0,1fr)}
+  }
+  @media (max-width:860px){
+    .lab{grid-template-columns:minmax(0,1fr)}
+    .stage{height:44vh;border-bottom:1px solid var(--line)}
+    #panel{border-left:none}
+    .mats3{grid-template-columns:minmax(0,1fr)}
+    .slider label{gap:8px;align-items:center}
+    .imu-wrap,.lockbox,.foot-grid,.ins-notes{grid-template-columns:minmax(0,1fr)}
+    .flow{grid-template-columns:minmax(0,1fr)}
+    .farrow{transform:rotate(90deg)}
+    .legend{display:none}
+    .hint{display:none}
+  }
+  @media (max-width:560px){
+    .flyby{display:none}
+    .hero .formula{padding:8px 10px}
+    .stages{grid-template-columns:minmax(0,1fr)}
+    .stg::after{display:none}
+    .tabs button{font-size:.78rem;padding:6px 9px}
+    .flybar button{font-size:.8rem;padding:7px 10px;min-height:34px}
+    .speed{display:none}
+    .inputs{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     1. HERO
+     ========================================================= -->
+<section class="hero" id="top">
+  <svg class="flyby" viewBox="0 0 64 64" aria-hidden="true"><path fill="#93a4c3" d="M62 30 40 27 26 6h-6l7 21-14-1-5-7H4l3 12-3 12h4l5-7 14-1-7 21h6l14-21 22-3c2 0 2-4 0-4z"/></svg>
+  <div class="kicker">Mathematics Project</div>
+  <h1>Application of <span class="grad">3D Geometry</span> and <span class="grad">Rotational Matrices</span> in Aerospace Navigation</h1>
+  <p class="lead">How does an aircraft know <b>where it is</b> and <b>which way it is facing</b>?
+    We answer this with 3D geometry for position and rotation matrices for direction, using a physical
+    three-ring gimbal and a live Python simulation.</p>
+  <div class="formula">R = R<sub>z</sub>(ψ) · R<sub>x</sub>(φ) · R<sub>y</sub>(θ) &nbsp;→&nbsp; V′ = R · V</div>
+  <div class="cta">
+    <a class="go" href="#lab">✈ Try the 3D model</a>
+    <a href="#concepts">Learn the concepts</a>
+  </div>
+  <div class="school">GD Goenka Public School, Sarita Vihar</div>
+  <a class="scroll" href="#concepts">Scroll ↓</a>
+</section>
+
+<!-- =========================================================
+     2. KEY CONCEPTS
+     ========================================================= -->
+<section class="block" id="concepts">
+  <div class="sec-tag">Part 1</div>
+  <h2 class="sec-title">Key Concepts</h2>
+  <p class="sec-sub">Five ideas that make the whole project work.</p>
+  <div class="grid concepts">
+    <div class="concept" style="--c:var(--yaw)">
+      <div class="ico">📐</div>
+      <h3>3D Coordinate Geometry</h3>
+      <p>Every point in space has three numbers (x, y, z). We use North-East-Down: X forward (North), Y right (East), Z down.</p>
+      <div class="mini">P = x î + y ĵ + z k̂</div>
+    </div>
+    <div class="concept" style="--c:var(--roll)">
+      <div class="ico">🔄</div>
+      <h3>Rotational Geometry</h3>
+      <p>An aircraft turns about three axes: <b style="color:var(--roll)">Roll</b> (X, wings tilt),
+        <b style="color:var(--pitch)">Pitch</b> (Y, nose up/down) and <b style="color:var(--yaw)">Yaw</b> (Z, heading).</p>
+      <div class="mini">φ (roll) · θ (pitch) · ψ (yaw)</div>
+    </div>
+    <div class="concept" style="--c:var(--vec)">
+      <div class="ico">🧮</div>
+      <h3>Rotation Matrix</h3>
+      <p>A 3×3 grid of cos and sin values that turns one direction into another. Multiplying three of them gives the full orientation.</p>
+      <div class="mini">V′ = R · V</div>
+    </div>
+    <div class="concept" style="--c:var(--pitch)">
+      <div class="ico">🌀</div>
+      <h3>Gyroscope / IMU</h3>
+      <p>A gyroscope measures how fast something rotates. An IMU combines gyroscopes with accelerometers and a magnetometer.</p>
+      <div class="mini">measures φ̇, θ̇, ψ̇ (rotation rates)</div>
+    </div>
+    <div class="concept" style="--c:#b38cff">
+      <div class="ico">🧭</div>
+      <h3>Aircraft Navigation</h3>
+      <p>Knowing orientation (rotation matrices) and position (3D geometry) together tells the aircraft where it is and where it is going.</p>
+      <div class="mini">P′ = P + d · V′</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     3. IMU and INS
+     ========================================================= -->
+<section class="block" id="imu">
+  <div class="sec-tag">Part 2</div>
+  <h2 class="sec-title">The IMU: An Aircraft's Inner Sense of Motion</h2>
+  <p class="sec-sub">An <b>Inertial Measurement Unit</b> is a small electronic board that feels every movement,
+    with no outside signal needed. Hover over a sensor to see where it sits on the board.</p>
+
+  <div class="grid imu-wrap">
+    <div class="imu-board">
+      <svg viewBox="0 0 400 300" role="img" aria-label="Drawing of an IMU board with its sensors and X, Y, Z axes">
+        <!-- board -->
+        <rect x="70" y="50" width="260" height="190" rx="14" fill="#123a2a" stroke="#1f6b4a" stroke-width="2"/>
+        <circle cx="90" cy="70" r="7" fill="#0b1220" stroke="#1f6b4a"/><circle cx="310" cy="70" r="7" fill="#0b1220" stroke="#1f6b4a"/>
+        <circle cx="90" cy="220" r="7" fill="#0b1220" stroke="#1f6b4a"/><circle cx="310" cy="220" r="7" fill="#0b1220" stroke="#1f6b4a"/>
+        <!-- traces -->
+        <path d="M200 175 V205 M175 150 H120 V205 M225 150 H280 V205" stroke="#2b8a5f" stroke-width="2" fill="none"/>
+        <!-- pins -->
+        <g font-family="system-ui" font-size="11" fill="#c9d4ea" text-anchor="middle">
+          <rect x="110" y="205" width="180" height="22" rx="4" fill="#0b1220"/>
+          <circle cx="130" cy="216" r="5" fill="#d4af37"/><text x="130" y="248">VCC</text>
+          <circle cx="175" cy="216" r="5" fill="#d4af37"/><text x="175" y="248">GND</text>
+          <circle cx="225" cy="216" r="5" fill="#d4af37"/><text x="225" y="248">SCL</text>
+          <circle cx="270" cy="216" r="5" fill="#d4af37"/><text x="270" y="248">SDA</text>
+        </g>
+        <!-- main chip -->
+        <rect x="160" y="105" width="80" height="70" rx="6" fill="#0d0f14" stroke="#3a4766"/>
+        <text x="200" y="169" font-family="ui-monospace,monospace" font-size="11" fill="#c9d4ea" text-anchor="middle">IMU chip</text>
+        <!-- sensor zones inside the chip -->
+        <rect id="zA" x="166" y="110" width="20" height="12" rx="2" fill="#ef5350" opacity=".85"/>
+        <rect id="zG" x="190" y="110" width="20" height="12" rx="2" fill="#43c47a" opacity=".85"/>
+        <rect id="zM" x="214" y="110" width="20" height="12" rx="2" fill="#4f8cff" opacity=".85"/>
+        <!-- axes -->
+        <line x1="200" y1="140" x2="362" y2="140" stroke="#ef5350" stroke-width="3" opacity=".9"/><path d="M374 140 360 133 360 147z" fill="#ef5350"/>
+        <text x="372" y="130" font-family="system-ui" font-size="14" font-weight="700" fill="#ef5350">X</text>
+        <line x1="200" y1="140" x2="200" y2="30" stroke="#43c47a" stroke-width="3" opacity=".9"/><path d="M200 18 193 32 207 32z" fill="#43c47a"/>
+        <text x="208" y="22" font-family="system-ui" font-size="14" font-weight="700" fill="#43c47a">Y</text>
+        <circle cx="200" cy="140" r="9" fill="none" stroke="#4f8cff" stroke-width="3"/>
+        <circle cx="200" cy="140" r="3" fill="#4f8cff"/>
+        <text x="80" y="100" font-family="system-ui" font-size="12" font-weight="700" fill="#4f8cff">Z (out of board)</text><path d="M150 104 Q170 125 191 136" stroke="#4f8cff" stroke-width="1.5" fill="none" stroke-dasharray="3 3"/>
+      </svg>
+      <div class="cap">Like the GY-521 (MPU-6050) board used in our working model.</div>
+    </div>
+
+    <div class="sensors">
+      <div class="sensor" style="--c:var(--roll)" data-z="zA">
+        <h3>Accelerometer <small>LINEAR ACCELERATION</small></h3>
+        <p>Feels speeding up, slowing down and the pull of gravity along X, Y and Z. Gravity also tells it which way is down, so it can measure tilt.</p>
+      </div>
+      <div class="sensor" style="--c:var(--pitch)" data-z="zG">
+        <h3>Gyroscope <small>ANGULAR VELOCITY</small></h3>
+        <p>Measures how fast the body rotates about each axis: the roll, pitch and yaw rates. Adding these up over time gives the angles.</p>
+      </div>
+      <div class="sensor" style="--c:var(--yaw)" data-z="zM">
+        <h3>Magnetometer <small>MAGNETIC FIELD</small></h3>
+        <p>A digital compass. It senses Earth's magnetic field to find North, which keeps the yaw (heading) from slowly drifting.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="ins">
+    <h3>From IMU to INS: the refined version</h3>
+    <p>An IMU only measures. An <b>Inertial Navigation System (INS)</b> adds a computer that turns those measurements into
+      orientation and position, using the same maths as this website.</p>
+    <div class="flow">
+      <div class="fbox"><b>① IMU sensors</b><span>Rotation rates (gyroscope) and acceleration (accelerometer), many times every second</span></div>
+      <div class="farrow">➜</div>
+      <div class="fbox"><b>② Navigation computer</b><span>Updates the rotation matrix, then the direction and position</span>
+        <code>R → V′ = R·V → P′ = P + d·V′</code></div>
+      <div class="farrow">➜</div>
+      <div class="fbox"><b>③ Output</b><span>Roll, pitch, yaw, heading and position, which the autopilot or guidance system uses to steer</span></div>
+    </div>
+    <div class="ins-notes">
+      <div><b>No outside signal needed.</b> An INS works inside a tunnel, underwater or when satellite signals are jammed.</div>
+      <div><b>Weakness: drift.</b> Tiny sensor errors add up over time, so an INS is corrected with satellite navigation such as GPS or India's NavIC.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     4. 3-AXIS ROTATION MODEL (the lab)
+     ========================================================= -->
+<section class="block" id="labsec">
+  <div class="sec-tag">Part 3</div>
+  <h2 class="sec-title">Our 3-Axis Rotation Model (Gyroscope)</h2>
+  <p class="sec-sub">Set the angles and watch the gimbal turn. Python calculates every matrix live.
+    Use the <b>Flight path</b> tab to see where the aircraft goes.</p>
+
+  <div class="lab" id="lab">
+    <div class="stage">
+      <section id="view">
+        <div class="tabs">
+          <button id="tabG" class="on">Gimbal</button>
+          <button id="tabT">✈ Flight path</button>
+        </div>
+        <div class="legend" id="legendG">
+          <div><span class="dot" style="background:var(--yaw)"></span>Outer frame: Yaw ψ (Z-axis)</div>
+          <div><span class="dot" style="background:var(--roll)"></span>Middle frame: Roll φ (X-axis)</div>
+          <div><span class="dot" style="background:var(--pitch)"></span>Inner frame: Pitch θ (Y-axis)</div>
+          <div><span class="dot" style="background:var(--vec)"></span>Direction vector V′</div>
+        </div>
+        <div class="hud" id="hud" style="display:none">
+          <div>Height <b id="hHeight">300 m</b></div>
+          <div>Flown <b id="hFlown">0 m</b></div>
+          <div>Heading <b id="hHeading">0°</b></div>
+        </div>
+        <div class="flybar" id="flybar" style="display:none">
+          <button class="primary" id="flyBtn">▶ Fly</button>
+          <button id="resetBtn">Reset</button>
+          <button id="demoBtn">Demo flight</button>
+          <label class="speed">Speed <input type="range" id="speed" min="50" max="400" step="10" value="150"> <span id="speedV">150 m/s</span></label>
+        </div>
+        <div class="groundwarn" id="groundWarn">Too low! Raise the pitch to climb.</div>
+        <div class="hint" id="hint">Drag to rotate the view</div>
+      </section>
+    </div>
+
+    <section id="panel">
+      <div id="status">Connecting to Python…</div>
+
+      <div class="card">
+        <h2><span class="step-no">1</span>Set the angles (degrees)</h2>
+        <div class="slider">
+          <label><span style="color:var(--roll)">Roll φ: rotation about X (wings tilt)</span>
+            <input type="number" id="rollN" min="-180" max="180" step="any" value="0"></label>
+          <input type="range" id="roll" min="-180" max="180" step="1" value="0">
+        </div>
+        <div class="slider">
+          <label><span style="color:var(--pitch)">Pitch θ: rotation about Y (nose up/down)</span>
+            <input type="number" id="pitchN" min="-90" max="90" step="any" value="0"></label>
+          <input type="range" id="pitch" min="-90" max="90" step="1" value="0">
+        </div>
+        <div class="slider">
+          <label><span style="color:var(--yaw)">Yaw ψ: rotation about Z (heading)</span>
+            <input type="number" id="yawN" min="-180" max="180" step="any" value="0"></label>
+          <input type="range" id="yaw" min="-180" max="180" step="1" value="0">
+        </div>
+        <div class="presets">
+          <button data-p="0,0,0,1000">Level flight</button>
+          <button data-p="0,0,90,1000">Yaw 90°</button>
+          <button data-p="0,5.7106,0,1004.99">A → B climb</button>
+          <button data-p="30,0,0,1000">Bank 30°</button>
+          <button data-p="30,20,45,1000">Climbing turn</button>
+          <button data-p="-15,10,-30,1000">Worked example</button>
+        </div>
+        <button class="primary traj" id="showTraj">✈ Show flight trajectory</button>
+      </div>
+
+      <div class="card">
+        <h2><span class="step-no">2</span>Rotation matrix formulas</h2>
+        <p class="note" style="color:var(--text);margin:0 0 8px">Each matrix uses only <b>cos</b> and <b>sin</b> of one angle:</p>
+        <div class="mats3">
+          <div class="mat"><div class="t" style="color:var(--roll)">Rx(φ): Roll</div>
+            <table class="sym"><tr><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>cos φ</td><td>−sin φ</td></tr><tr><td>0</td><td>sin φ</td><td>cos φ</td></tr></table></div>
+          <div class="mat"><div class="t" style="color:var(--pitch)">Ry(θ): Pitch</div>
+            <table class="sym"><tr><td>cos θ</td><td>0</td><td>sin θ</td></tr><tr><td>0</td><td>1</td><td>0</td></tr><tr><td>−sin θ</td><td>0</td><td>cos θ</td></tr></table></div>
+          <div class="mat"><div class="t" style="color:var(--yaw)">Rz(ψ): Yaw</div>
+            <table class="sym"><tr><td>cos ψ</td><td>−sin ψ</td><td>0</td></tr><tr><td>sin ψ</td><td>cos ψ</td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td></tr></table></div>
+        </div>
+        <div class="eq" style="margin-top:10px">R = Rz(ψ) · Rx(φ) · Ry(θ)</div>
+        <p class="note">Same order as our gimbal: Yaw is the outer ring, Roll the middle ring and Pitch the inner ring.
+          The rightmost matrix acts first: Pitch → Roll → Yaw.</p>
+      </div>
+
+      <div class="card">
+        <h2><span class="step-no">3</span>Calculate: put in your angles</h2>
+        <div class="simple">
+          <div style="font-weight:600;margin-bottom:4px">Simple example first: Yaw 90° only</div>
+          <div>cos 90° = <b>0</b> and sin 90° = <b>1</b>, so Rz(90°) turns the nose [1, 0, 0] into <b style="color:var(--vec)">[0, 1, 0]</b>.
+            The aircraft that faced North now faces East.</div>
+          <button data-p="0,0,90,1000" style="margin-top:8px">Show me</button>
+        </div>
+        <p class="note" style="color:var(--text);margin:10px 0 8px">Here are the three matrices for your angles right now:</p>
+        <div class="mats3">
+          <div class="mat" id="mRx"></div>
+          <div class="mat" id="mRy"></div>
+          <div class="mat" id="mRz"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step-no">4</span>New combined matrix R</h2>
+        <div class="mat rbox" id="mR"></div>
+        <p class="note" id="check"></p>
+      </div>
+
+      <div class="card">
+        <h2><span class="step-no">5</span>New direction of the aircraft</h2>
+        <div class="eq">V = [1, 0, 0] &nbsp;→&nbsp; V′ = R·V</div>
+        <div class="big" id="vnew">[1, 0, 0]</div>
+        <div class="stats">
+          <div class="stat"><span>Heading (from North / X)</span><b id="heading">0°</b></div>
+          <div class="stat"><span>Climb angle</span><b id="climb">0°</b></div>
+        </div>
+        <div class="warn" id="lock">⚠ Roll is at ±90°. The Pitch and Yaw axes now line up, so one degree of freedom is lost. This is called <b>gimbal lock</b>. <a href="#gimbal-lock" style="color:#ffd27a">Read why ↓</a></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step-no">6</span>3D geometry: where does the aircraft end up?</h2>
+        <div class="eq words">End point = Start point + Distance × Direction</div>
+        <div class="eq" id="posLive"></div>
+        <div class="inputs">
+          <div><label>Start x</label><input type="number" id="x0" value="0"></div>
+          <div><label>Start y</label><input type="number" id="y0" value="0"></div>
+          <div><label>Start z</label><input type="number" id="z0" value="0"></div>
+          <div><label>How far it flies (m)</label><input type="number" id="dist" value="1000" min="0"></div>
+        </div>
+        <div class="result" id="posWords"></div>
+        <p class="note">In symbols: <b>P′ = P + d·V′</b>. The direction V′ comes from step 5.
+          We use North-East-Down, where Z points down, so a negative z means the aircraft went up.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:0">
+        <h2><span class="step-no">7</span>Does the order of rotation matter?</h2>
+        <div class="stats">
+          <div class="stat"><span>Our order: Rz·Rx·Ry·V</span><b id="vours">[1, 0, 0]</b></div>
+          <div class="stat"><span>Other order: Rx·Ry·Rz·V</span><b id="vother">[1, 0, 0]</b></div>
+        </div>
+        <p class="note" id="orderNote"></p>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- =========================================================
+     5. WORKED EXAMPLE
+     ========================================================= -->
+{% macro mtx(M, hi=None) -%}
+<table class="mtx">{% for row in M %}<tr>{% for x in row %}<td{% if loop.index0 == hi %} class="hi"{% endif %}>{{ "%.3f"|format(x) }}</td>{% endfor %}</tr>{% endfor %}</table>
+{%- endmacro %}
+{% macro vec(v) -%}[{% for x in v %}{{ "%.3f"|format(x) }}{% if not loop.last %}, {% endif %}{% endfor %}]{%- endmacro %}
+<section class="block" id="example">
+  <div class="sec-tag">Part 4</div>
+  <h2 class="sec-title">Worked Example: Step by Step</h2>
+  <p class="sec-sub">Roll φ = <b style="color:var(--roll)">{{ ex.roll|int }}°</b>, Pitch θ = <b style="color:var(--pitch)">+{{ ex.pitch|int }}°</b>,
+    Yaw ψ = <b style="color:var(--yaw)">{{ ex.yaw|int }}°</b>. Since R = Rz·Rx·Ry, the rightmost matrix acts first,
+    so we apply <b>Pitch → Roll → Yaw</b> and watch the nose direction change at each stage.</p>
+
+  <div class="grid stages">
+    {% for s in ex.stages %}
+    <div class="stg">
+      <span class="badge">Stage {{ s.n }}</span>
+      <h3>{{ s.title }}</h3>
+      <div class="what">{{ s.what }}</div>
+      {% if s.n == 0 %}
+      <svg viewBox="0 0 120 70" aria-label="Top view, aircraft facing North"><text x="8" y="14" font-size="9" fill="#93a4c3">top view</text>
+        <path d="M60 12v46M42 34h36M52 54h16" stroke="#dfe6f2" stroke-width="5" stroke-linecap="round"/><path d="M60 6l5 9h-10z" fill="#ffb020"/></svg>
+      {% elif s.n == 1 %}
+      <svg viewBox="0 0 120 70" aria-label="Side view, nose up 10 degrees"><text x="8" y="14" font-size="9" fill="#93a4c3">side view</text>
+        <line x1="10" y1="44" x2="110" y2="44" stroke="#3a4766" stroke-dasharray="4 4"/>
+        <g transform="rotate(-10 60 44)"><path d="M24 44h66" stroke="#dfe6f2" stroke-width="6" stroke-linecap="round"/><path d="M90 44l10-0 -6-4z" fill="#ffb020"/><path d="M28 44l-4-14h6l6 14z" fill="#ffb020"/></g>
+        <text x="96" y="30" font-size="10" fill="#43c47a" font-weight="700">+10°</text></svg>
+      {% elif s.n == 2 %}
+      <svg viewBox="0 0 120 70" aria-label="Rear view, left wing down 15 degrees"><text x="8" y="14" font-size="9" fill="#93a4c3">rear view</text>
+        <line x1="10" y1="40" x2="110" y2="40" stroke="#3a4766" stroke-dasharray="4 4"/>
+        <g transform="rotate(-15 60 40)"><path d="M18 40h84" stroke="#dfe6f2" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="40" r="7" fill="#dfe6f2"/><path d="M60 33v-12" stroke="#ffb020" stroke-width="4" stroke-linecap="round"/></g>
+        <text x="8" y="64" font-size="10" fill="#ef5350" font-weight="700">−15° left wing down</text></svg>
+      {% else %}
+      <svg viewBox="0 0 120 70" aria-label="Top view, turned 30 degrees left"><text x="8" y="14" font-size="9" fill="#93a4c3">top view</text>
+        <line x1="60" y1="8" x2="60" y2="62" stroke="#3a4766" stroke-dasharray="4 4"/>
+        <g transform="rotate(-30 60 36)"><path d="M60 14v44M42 36h36M52 54h16" stroke="#dfe6f2" stroke-width="5" stroke-linecap="round"/><path d="M60 8l5 9h-10z" fill="#ffb020"/></g>
+        <text x="78" y="64" font-size="10" fill="#4f8cff" font-weight="700">−30° left</text></svg>
+      {% endif %}
+      <div class="fm">{{ s.formula }}</div>
+      {{ mtx(s.M, 0) }}
+      <div class="dir">Nose direction v{{ s.n }} = <b>{{ vec(s.v) }}</b>{% if s.n == 2 %}<br><span style="color:var(--muted)">(rolling also swings the already-raised nose slightly)</span>{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="final">
+    <div>
+      <div style="font-weight:600;margin-bottom:8px">Final multiplication: V′ = R₃ · V</div>
+      <div class="mult">{{ mtx(ex.stages[3].M, 0) }} × <table class="mtx"><tr><td>1</td></tr><tr><td>0</td></tr><tr><td>0</td></tr></table>
+        = <table class="mtx"><tr><td class="hi">{{ "%.3f"|format(ex.stages[3].v[0]) }}</td></tr><tr><td class="hi">{{ "%.3f"|format(ex.stages[3].v[1]) }}</td></tr><tr><td class="hi">{{ "%.3f"|format(ex.stages[3].v[2]) }}</td></tr></table></div>
+      <p class="note" style="color:var(--muted);font-size:.82rem;margin-top:8px">Multiplying by [1, 0, 0] simply picks out the
+        <b style="color:var(--vec)">first column</b> of R. That column is where the nose points.</p>
+    </div>
+    <div class="words-box">
+      <div style="font-weight:600;margin-bottom:6px">What it means in plain words</div>
+      <ul style="margin:0;padding-left:18px">
+        <li>The nose now points to a heading of <b>{{ ex.heading_deg }}°</b>, which is {{ (360 - ex.heading_deg)|round(1) }}° to the <b>left of North</b>.</li>
+        <li>It is climbing at <b>{{ ex.climb_deg }}°</b> (the z value is negative, and in North-East-Down negative z means up).</li>
+        <li>The left wing is lower than the right, so the aircraft is in a gentle <b>left climbing turn</b>.</li>
+      </ul>
+      <button class="primary" data-p="-15,10,-30,1000" data-go="lab" style="margin-top:12px;padding:9px 14px">Load this example into the model ↑</button>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     6. GIMBAL LOCK
+     ========================================================= -->
+<section class="block" id="gimbal-lock">
+  <div class="sec-tag">Part 5</div>
+  <h2 class="sec-title">Gimbal Lock: When a Gimbal Loses a Direction</h2>
+  <p class="sec-sub">The biggest weakness of using three rings, or three angles, to describe a rotation.</p>
+  <div class="lockbox">
+    <div class="card">
+      <p>A gimbal has three rings, so it should be able to turn in three independent ways.
+        But if the <b style="color:var(--roll)">middle (Roll) ring</b> turns to <b>90°</b>, the
+        <b style="color:var(--pitch)">inner (Pitch) axis</b> ends up lined up with the
+        <b style="color:var(--yaw)">outer (Yaw) axis</b>. Now pitch and yaw make the <b>same</b> movement,
+        and one way of turning is lost. This is called <b>gimbal lock</b>.</p>
+      <div class="eq">At φ = 90°:&nbsp; R = Rz(ψ)·Rx(90°)·Ry(θ) = Rz(ψ + θ)·Rx(90°)</div>
+      <p style="color:var(--muted);font-size:.85rem">Pitch and yaw simply add together, so only their total matters.</p>
+      <p><b>Try it:</b> press the first two buttons and compare matrix R in step 4 of the model. They are identical.</p>
+      <div class="presets">
+        <button data-p="90,30,0,1000" data-go="lab">Roll 90° + Pitch 30°</button>
+        <button data-p="90,0,30,1000" data-go="lab">Roll 90° + Yaw 30°</button>
+        <button data-p="0,30,0,1000" data-go="lab">Normal: Pitch 30° only</button>
+      </div>
+      <p style="color:var(--muted);font-size:.85rem;margin-top:10px">With roll at 90°, "pitching" no longer lifts the nose. It swings the
+        aircraft sideways, just like yaw. Watch the green ring's pins line up with the blue ring's pins.</p>
+    </div>
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:10px">How the real world handles it</div>
+      <ul class="fix">
+        <li><b>Apollo 11:</b> the crew had to avoid orientations that would lock the spacecraft's guidance gimbals.
+          The computer warned them when they got close.</li>
+        <li><b>Strapdown INS:</b> modern aircraft and missiles bolt the sensors straight to the body. There are no rings to lock;
+          the computer does the "rotating" with matrices.</li>
+        <li><b>Quaternions:</b> orientation is stored as 4 numbers instead of 3 angles, which never runs into gimbal lock.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     7. APPLICATIONS
+     ========================================================= -->
+<section class="block" id="applications">
+  <div class="sec-tag">Part 6</div>
+  <h2 class="sec-title">But Where Are They Exactly Used?</h2>
+  <p class="sec-sub">Rotation matrices and 3D geometry are working around you every day.</p>
+  <div class="grid apps">
+    <div class="app"><div class="ico">✈️</div><h3>Aircraft</h3>
+      <p>The autopilot and the cockpit's attitude indicator use rotation matrices to know and hold the plane's orientation.</p>
+      <div class="uses">IMU + INS + rotation matrices</div></div>
+    <div class="app"><div class="ico">🚁</div><h3>Drones</h3>
+      <p>The flight controller reads its IMU hundreds of times a second and adjusts each motor to stay level.</p>
+      <div class="uses">Gyroscope + accelerometer</div></div>
+    <div class="app"><div class="ico">🚀</div><h3>Missiles</h3>
+      <p>Inertial navigation guides missiles such as India's Agni and BrahMos, even when satellite signals are jammed.</p>
+      <div class="uses">INS + NavIC / GPS correction</div></div>
+    <div class="app"><div class="ico">🛰️</div><h3>Spacecraft and rockets</h3>
+      <p>ISRO's PSLV and Chandrayaan missions use orientation maths to point engines, antennas and cameras correctly.</p>
+      <div class="uses">Attitude control</div></div>
+    <div class="app"><div class="ico">📱</div><h3>Smartphones</h3>
+      <p>Auto-rotate, the blue direction cone in Google Maps and motion games all come from the phone's tiny IMU.</p>
+      <div class="uses">MEMS IMU</div></div>
+    <div class="app"><div class="ico">🥽</div><h3>VR and gaming</h3>
+      <p>VR headsets track every turn of your head and rotate the 3D world to match, so it feels real.</p>
+      <div class="uses">Head tracking with quaternions</div></div>
+    <div class="app"><div class="ico">🚗</div><h3>Cars</h3>
+      <p>Stability control senses skids and rollovers, and airbag systems detect sudden crashes.</p>
+      <div class="uses">Gyroscope + accelerometer</div></div>
+  </div>
+</section>
+
+<!-- =========================================================
+     FOOTER: likes + reviews
+     ========================================================= -->
+<footer class="foot" id="feedback">
+  <div class="foot-in">
+    <div class="foot-grid">
+      <div class="fcard">
+        <h3>Enjoyed our project?</h3>
+        <p class="muted">Tap the heart to show your support.</p>
+        <button class="likebtn" id="likeBtn"><span class="heart">♥</span><span id="likeTxt">Like this project</span></button>
+        <div class="counts">
+          <div class="count"><b id="likeCount">–</b><span>likes</span></div>
+          <div class="count"><b id="revCount">–</b><span>reviews</span></div>
+          <div class="count"><b id="avgRating">–</b><span>average rating</span></div>
+        </div>
+        <p class="muted" id="statsNote" style="margin:12px 0 0;font-size:.78rem"></p>
+        <div class="share">
+          <div><b>Share with a friend</b><span>Let others try the 3D model too.</span></div>
+          <button id="shareBtn">🔗 Share</button>
+        </div>
+      </div>
+
+      <div class="fcard" id="reviewCard">
+        <h3>Leave a review</h3>
+        <p class="muted">Tell us how it was and what we should add next.</p>
+        <form id="reviewForm" novalidate>
+          <div class="form-row">
+            <label>Overall experience *</label>
+            <div class="stars" id="stars">
+              <button type="button" data-s="1" aria-label="1 star">★</button>
+              <button type="button" data-s="2" aria-label="2 stars">★</button>
+              <button type="button" data-s="3" aria-label="3 stars">★</button>
+              <button type="button" data-s="4" aria-label="4 stars">★</button>
+              <button type="button" data-s="5" aria-label="5 stars">★</button>
+              <span class="stars-label" id="starsLabel">Tap to rate</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="rName">Your name (optional)</label>
+            <input id="rName" maxlength="60" autocomplete="name">
+          </div>
+          <div class="form-row">
+            <label for="rExp">How was your overall experience?</label>
+            <textarea id="rExp" maxlength="1000" placeholder="What did you like? Was anything confusing?"></textarea>
+          </div>
+          <div class="form-row">
+            <label for="rAdd">What should we add?</label>
+            <textarea id="rAdd" maxlength="1000" placeholder="Ideas for new features or topics"></textarea>
+          </div>
+          <div class="hp" aria-hidden="true"><label>Website<input id="rWeb" tabindex="-1" autocomplete="off"></label></div>
+          <button type="submit" class="primary send" id="sendBtn">Send review</button>
+          <div class="formmsg" id="formMsg"></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="brandline">
+      <div class="brand">Aerospace Navigation</div>
+      <div class="tag">Where mathematics takes flight.</div>
+      <div class="made">Made by the students of<br><b>GD Goenka Public School, Sarita Vihar</b></div>
+      <div class="links">
+        <a href="#concepts">Concepts</a><a href="#imu">IMU &amp; INS</a><a href="#lab">3D Model</a>
+        <a href="#example">Worked Example</a><a href="#applications">Applications</a><a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+    <div class="copy">Calculations powered by Python (NumPy) · 3D by three.js</div>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='OrbitControls.js') }}"></script>
+<script>
+// ------------------------------------------------------------
+// 3D scene. Three.js uses Y-up, our maths uses North-East-Down.
+// Mapping: North(X) -> three.x, East(Y) -> three.z, Down(Z) -> -three.y
+// ------------------------------------------------------------
+const view = document.getElementById('view');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1220);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+camera.position.set(4.5, 4.2, 10.5);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.enableZoom = false;           // so scrolling the page never gets stuck on the 3D view
+controls.target.set(0, 0, 0);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(5, 10, 7);
+scene.add(sun);
+
+const grid = new THREE.GridHelper(14, 14, 0x2a3a5c, 0x1a2640);
+grid.position.y = -3.6;
+scene.add(grid);
+
+// World axes with labels
+function label(text, color, pos){
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = 'bold 34px system-ui, sans-serif'; g.fillStyle = color;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 32);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false}));
+  s.scale.set(2, 0.5, 1); s.position.copy(pos); scene.add(s);
+}
+function axis(dir, color, text){
+  const a = new THREE.ArrowHelper(dir, new THREE.Vector3(0,0,0), 5, color, 0.3, 0.18);
+  a.line.material.transparent = true; a.line.material.opacity = 0.45;
+  scene.add(a);
+  label(text, '#' + color.toString(16).padStart(6,'0'), dir.clone().multiplyScalar(5.6));
+}
+axis(new THREE.Vector3(1,0,0),  0x8ea2c8, 'X  North');
+axis(new THREE.Vector3(0,0,1),  0x8ea2c8, 'Y  East');
+axis(new THREE.Vector3(0,-1,0), 0x8ea2c8, 'Z  Down');
+
+// Gimbal rings (a torus in three.js lies flat in its own XY plane)
+function ring(radius, color){
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({color, metalness:0.35, roughness:0.45});
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 16, 120), m));
+  return {group:g, mat:m};
+}
+function pins(parent, axisVec, len, color){
+  const m = new THREE.MeshStandardMaterial({color, metalness:0.5, roughness:0.4});
+  for (const s of [1,-1]){
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 12), m);
+    p.position.copy(axisVec.clone().multiplyScalar(s*len));
+    p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), axisVec);
+    parent.add(p);
+  }
+}
+
+// OUTER = yaw (vertical axis). Its ring is in the X-Y(up) plane.
+const yawG = new THREE.Group(); scene.add(yawG);
+const outer = ring(3.2, 0x4f8cff); yawG.add(outer.group);
+pins(scene, new THREE.Vector3(0,1,0), 3.35, 0x4f8cff);     // fixed stand pins (top & bottom)
+
+// MIDDLE = roll (about North / X). Ring in the X-Z plane.
+const rollG = new THREE.Group(); yawG.add(rollG);
+const middle = ring(2.7, 0xef5350); middle.group.rotation.x = Math.PI/2; rollG.add(middle.group);
+pins(yawG, new THREE.Vector3(1,0,0), 2.95, 0xef5350);
+
+// INNER = pitch (about East / three.z). Ring in the Y-Z plane.
+const pitchG = new THREE.Group(); rollG.add(pitchG);
+const inner = ring(2.2, 0x43c47a); inner.group.rotation.y = Math.PI/2; pitchG.add(inner.group);
+pins(rollG, new THREE.Vector3(0,0,1), 2.45, 0x43c47a);
+
+// Simple aircraft: nose along +X, right wing along +Z (East), fin up
+const plane = new THREE.Group(); pitchG.add(plane);
+const body = new THREE.MeshStandardMaterial({color:0xdfe6f2, metalness:0.2, roughness:0.5});
+const accent = new THREE.MeshStandardMaterial({color:0xffb020, metalness:0.2, roughness:0.5});
+const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 2.6, 20), body);
+fus.rotation.z = -Math.PI/2; plane.add(fus);
+const nose = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 20), accent);
+nose.rotation.z = -Math.PI/2; nose.position.x = 1.55; plane.add(nose);
+const wing = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 3.0), body);
+wing.position.x = 0.15; plane.add(wing);
+const tailW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 1.1), body);
+tailW.position.x = -1.1; plane.add(tailW);
+const fin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.04), accent);
+fin.position.set(-1.1, 0.3, 0); plane.add(fin);
+const rightTip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12),
+                 new THREE.MeshStandardMaterial({color:0x43c47a, emissive:0x1a5530}));
+rightTip.position.set(0.15, 0, 1.5); plane.add(rightTip);   // green = right wing (East)
+
+// Direction vector V' (drawn from Python's answer)
+const vArrow = new THREE.Group(); scene.add(vArrow);
+{
+  const m = new THREE.MeshStandardMaterial({color:0xffb020, emissive:0x5a3a00});
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 12), m);
+  shaft.position.y = 2.2; vArrow.add(shaft);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.45, 16), m);
+  head.position.y = 4.6; vArrow.add(head);
+}
+function pointArrow(dir){ vArrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir); }
+pointArrow(new THREE.Vector3(1,0,0));
+
+// ------------------------------------------------------------
+// Second 3D scene: the FLIGHT PATH. A plane flies, steered by the sliders.
+// Scale: 1 unit = 20 m. Ground (z = 0 in NED) is three.y = 0.
+// ------------------------------------------------------------
+const M = 20;                                   // metres per 3D unit
+const START = [0, 0, -300];                     // start 300 m above the ground
+const fScene = new THREE.Scene();
+fScene.background = new THREE.Color(0x0b1220);
+fScene.fog = new THREE.Fog(0x0b1220, 60, 170);
+fScene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const fSun = new THREE.DirectionalLight(0xffffff, 0.8); fSun.position.set(5, 10, 7); fScene.add(fSun);
+const fCam = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+const fCtrl = new THREE.OrbitControls(fCam, renderer.domElement);
+fCtrl.enableDamping = true; fCtrl.enabled = false; fCtrl.enableZoom = false;
+let mode = 'gimbal';
+
+const toV3 = p => new THREE.Vector3(p[0] / M, -p[2] / M, p[1] / M);   // NED metres -> three.js units
+
+// Ground grid that moves with the plane so it never runs out
+const ground = new THREE.GridHelper(300, 60, 0x2a3a5c, 0x1a2640); fScene.add(ground);
+function startMarker(){
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 15, 8),
+               new THREE.MeshBasicMaterial({color:0x5d6b88}));
+  pole.position.y = 7.5; g.add(pole);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const x = c.getContext('2d'); x.font = 'bold 34px system-ui'; x.fillStyle = '#c9d4ea';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('START', 128, 32);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false}));
+  s.scale.set(4, 1, 1); s.position.y = 16.5; g.add(s);
+  return g;
+}
+fScene.add(startMarker());
+
+// The flying aircraft (same shape as the one in the gimbal)
+const flyer = new THREE.Group(); fScene.add(flyer);
+{
+  const m1 = new THREE.MeshStandardMaterial({color:0xdfe6f2, metalness:0.2, roughness:0.5});
+  const m2 = new THREE.MeshStandardMaterial({color:0xffb020, metalness:0.2, roughness:0.5});
+  const add = (geo, mat, f) => { const m = new THREE.Mesh(geo, mat); f(m); flyer.add(m); };
+  add(new THREE.CylinderGeometry(0.16, 0.12, 2.6, 20), m1, m => m.rotation.z = -Math.PI/2);
+  add(new THREE.ConeGeometry(0.16, 0.5, 20), m2, m => { m.rotation.z = -Math.PI/2; m.position.x = 1.55; });
+  add(new THREE.BoxGeometry(0.6, 0.05, 3.0), m1, m => m.position.x = 0.15);
+  add(new THREE.BoxGeometry(0.35, 0.04, 1.1), m1, m => m.position.x = -1.1);
+  add(new THREE.BoxGeometry(0.4, 0.55, 0.04), m2, m => m.position.set(-1.1, 0.3, 0));
+}
+
+// Trail = a ribbon as wide as the wings (it tilts when the plane rolls) + a shadow on the ground
+const MAXP = 8000;
+const ribbonPos = new Float32Array(MAXP * 2 * 3);
+const ribbonIdx = new Uint32Array((MAXP - 1) * 6);
+for (let i = 0; i < MAXP - 1; i++){
+  const a = 2*i, b = 2*i + 1, c = 2*i + 2, d = 2*i + 3;
+  ribbonIdx.set([a, b, c, b, d, c], i * 6);
+}
+const ribbonGeo = new THREE.BufferGeometry();
+ribbonGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPos, 3));
+ribbonGeo.setIndex(new THREE.BufferAttribute(ribbonIdx, 1));
+ribbonGeo.setDrawRange(0, 0);
+const ribbon = new THREE.Mesh(ribbonGeo, new THREE.MeshBasicMaterial({color:0x4f8cff, transparent:true,
+                 opacity:0.55, side:THREE.DoubleSide, depthWrite:false}));
+ribbon.frustumCulled = false; fScene.add(ribbon);
+const shadowPos = new Float32Array(MAXP * 3);
+const shadowGeo = new THREE.BufferGeometry();
+shadowGeo.setAttribute('position', new THREE.BufferAttribute(shadowPos, 3));
+shadowGeo.setDrawRange(0, 0);
+const shadow = new THREE.Line(shadowGeo, new THREE.LineBasicMaterial({color:0x7d8bab}));
+shadow.frustumCulled = false; fScene.add(shadow);
+
+// Flight state (positions in metres, North-East-Down)
+let pos = START.slice(), flown = 0, nPts = 0, sinceLast = 0, flying = false;
+let lastR = null;            // latest answer from Python
+let demo = null;             // demo flight timer
+
+function addTrailPoint(){
+  if (nPts >= MAXP || !lastR) return;
+  const c = toV3(pos);
+  const R = lastR.R;          // column 2 of R = direction of the right wing
+  const w = new THREE.Vector3(R[0][1], -R[2][1], R[1][1]).multiplyScalar(0.7);
+  ribbonPos.set([c.x - w.x, c.y - w.y, c.z - w.z, c.x + w.x, c.y + w.y, c.z + w.z], nPts * 6);
+  shadowPos.set([c.x, 0.02, c.z], nPts * 3);
+  nPts++;
+  ribbonGeo.attributes.position.needsUpdate = true;
+  shadowGeo.attributes.position.needsUpdate = true;
+  ribbonGeo.setDrawRange(0, Math.max(0, nPts - 1) * 6);
+  shadowGeo.setDrawRange(0, nPts);
+}
+
+function placeFlyer(){
+  flyer.position.copy(toV3(pos));
+  if (lastR){
+    // Same rotation as Python's R, written in three.js axes: T·R·Tᵀ
+    const R = lastR.R, m = new THREE.Matrix4();
+    m.set( R[0][0], -R[0][2],  R[0][1], 0,
+          -R[2][0],  R[2][2], -R[2][1], 0,
+           R[1][0], -R[1][2],  R[1][1], 0,
+           0, 0, 0, 1);
+    flyer.quaternion.setFromRotationMatrix(m);
+  }
+}
+
+function resetFlight(){
+  stopDemo();
+  pos = START.slice(); flown = 0; nPts = 0; sinceLast = 0;
+  ribbonGeo.setDrawRange(0, 0); shadowGeo.setDrawRange(0, 0);
+  placeFlyer();
+  const c = toV3(pos);
+  fCtrl.target.copy(c);
+  fCam.position.set(c.x - 14, c.y + 7, c.z + 12);
+  addTrailPoint(); updateFlightText();
+}
+
+function setFlying(on){
+  flying = on;
+  document.getElementById('flyBtn').textContent = on ? '⏸ Pause' : '▶ Fly';
+}
+
+const km = m => (m >= 1000 ? (m/1000).toFixed(2) + ' km' : Math.round(m) + ' m');
+function updateFlightText(){
+  document.getElementById('hHeight').textContent = Math.round(-pos[2]) + ' m';
+  document.getElementById('hFlown').textContent = km(flown);
+  document.getElementById('hHeading').textContent = lastR ? lastR.heading_deg.toFixed(0) + '°' : '0°';
+}
+
+function stepFlight(dt){
+  if (!flying || !lastR) return;
+  const v = lastR.V_new, speed = +document.getElementById('speed').value;
+  const step = speed * dt;                       // small distance this frame
+  const before = toV3(pos);
+  pos = [pos[0] + step*v[0], pos[1] + step*v[1], pos[2] + step*v[2]];   // P' = P + d·V'
+  let low = false;
+  if (pos[2] > -5){ pos[2] = -5; low = true; }  // don't go through the ground
+  document.getElementById('groundWarn').style.display = low ? 'block' : 'none';
+  flown += step;
+  sinceLast += dt;
+  if (sinceLast > 0.08){ addTrailPoint(); sinceLast = 0; }
+  placeFlyer();
+  // camera follows the plane, keeping the angle the viewer chose
+  const after = toV3(pos), delta = after.clone().sub(before);
+  fCam.position.add(delta); fCtrl.target.add(delta);
+  ground.position.set(Math.round(after.x / 5) * 5, 0, Math.round(after.z / 5) * 5);
+  updateFlightText();
+}
+
+// Demo flight: the sliders move by themselves and steer the plane
+const DEMO = [  // [time s, roll, pitch, yaw]
+  [0, 0, 0, 0], [2, 0, 12, 0], [6, 0, 12, 0], [9, 25, 5, 45], [12, 25, 2, 90], [14, 0, 0, 90],
+  [18, 0, 0, 90], [21, -25, -2, 45], [24, -25, -4, 0], [26, 0, -10, 0], [30, 0, -10, 0], [32, 0, 0, 0], [35, 0, 0, 0]];
+function stopDemo(){ if (demo){ demo = null; document.getElementById('demoBtn').textContent = 'Demo flight'; } }
+function runDemo(t){
+  const last = DEMO[DEMO.length - 1];
+  if (t >= last[0]){ stopDemo(); return; }
+  let i = 0; while (DEMO[i + 1][0] <= t) i++;
+  const a = DEMO[i], b = DEMO[i + 1], k = (t - a[0]) / (b[0] - a[0]);
+  const lerp = j => +(a[j] + (b[j] - a[j]) * k).toFixed(1);
+  setAngle('roll', lerp(1)); setAngle('pitch', lerp(2)); setAngle('yaw', lerp(3));
+  updateGimbal(); schedule();
+}
+
+function setMode(m){
+  mode = m;
+  document.getElementById('tabG').classList.toggle('on', m === 'gimbal');
+  document.getElementById('tabT').classList.toggle('on', m === 'fly');
+  document.getElementById('legendG').style.display = m === 'gimbal' ? '' : 'none';
+  document.getElementById('hud').style.display = m === 'fly' ? '' : 'none';
+  document.getElementById('flybar').style.display = m === 'fly' ? '' : 'none';
+  document.getElementById('hint').style.display = m === 'fly' ? 'none' : '';
+  if (m !== 'fly') document.getElementById('groundWarn').style.display = 'none';
+  controls.enabled = m === 'gimbal'; fCtrl.enabled = m === 'fly';
+}
+document.getElementById('tabG').addEventListener('click', () => setMode('gimbal'));
+document.getElementById('tabT').addEventListener('click', () => setMode('fly'));
+document.getElementById('flyBtn').addEventListener('click', () => setFlying(!flying));
+document.getElementById('resetBtn').addEventListener('click', () => { setFlying(false); resetFlight(); });
+document.getElementById('demoBtn').addEventListener('click', () => {
+  if (demo){ stopDemo(); return; }
+  resetFlight(); demo = {t: 0}; setFlying(true);
+  document.getElementById('demoBtn').textContent = '■ Stop demo';
+});
+document.getElementById('speed').addEventListener('input', e =>
+  document.getElementById('speedV').textContent = e.target.value + ' m/s');
+
+// "Show flight trajectory": switch to the flight view and fly with the angles you set
+document.getElementById('showTraj').addEventListener('click', () => {
+  setMode('fly'); resetFlight(); setFlying(true);
+  if (window.innerWidth <= 860) document.getElementById('lab').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+function resize(){
+  const w = view.clientWidth, h = view.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h);
+  for (const cam of [camera, fCam]){
+    cam.aspect = w/h; cam.fov = w/h < 1 ? 62 : (cam === fCam ? 50 : 45);   // zoom out on phones
+    cam.updateProjectionMatrix();
+  }
+}
+window.addEventListener('resize', resize); resize();
+if (window.ResizeObserver) new ResizeObserver(resize).observe(view);
+
+// Only draw the 3D scene while it is on screen (saves battery on phones)
+let onScreen = true;
+if (window.IntersectionObserver)
+  new IntersectionObserver(e => { onScreen = e[0].isIntersecting; }).observe(view);
+let prevT = performance.now();
+(function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, ((now || performance.now()) - prevT) / 1000); prevT = now || performance.now();
+  if (demo && flying){ demo.t += dt; runDemo(demo.t); }
+  stepFlight(dt);
+  if (!onScreen) return;
+  if (mode === 'fly'){ fCtrl.update(); renderer.render(fScene, fCam); }
+  else { controls.update(); renderer.render(scene, camera); }
+})();
+
+// ------------------------------------------------------------
+// Controls -> gimbal + Python
+// ------------------------------------------------------------
+const rad = d => d * Math.PI / 180;
+const ids = ['roll','pitch','yaw'];
+const val = id => { const n = document.getElementById(id + 'N') || document.getElementById(id); return parseFloat(n.value) || 0; };
+
+function updateGimbal(){
+  yawG.rotation.set(0, -rad(val('yaw')), 0);    // +yaw turns nose toward East
+  rollG.rotation.set(rad(val('roll')), 0, 0);   // +roll dips the right wing
+  pitchG.rotation.set(0, 0, rad(val('pitch'))); // +pitch raises the nose
+}
+
+ids.forEach(id => {
+  const r = document.getElementById(id), n = document.getElementById(id + 'N');
+  r.addEventListener('input', () => { n.value = r.value; updateGimbal(); schedule(); });
+  n.addEventListener('input', () => { r.value = n.value; updateGimbal(); schedule(); });
+});
+['x0','y0','z0','dist'].forEach(id => document.getElementById(id).addEventListener('input', schedule));
+
+document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+  const [ro, pi, ya, d] = b.dataset.p.split(',');
+  stopDemo();
+  setAngle('roll', ro); setAngle('pitch', pi); setAngle('yaw', ya);
+  document.getElementById('dist').value = d;
+  ['x0','y0','z0'].forEach(id => document.getElementById(id).value = 0);
+  updateGimbal(); compute();
+  if (b.dataset.go){ setMode('gimbal'); document.getElementById(b.dataset.go).scrollIntoView({behavior:'smooth', block:'start'}); }
+}));
+function setAngle(id, v){ document.getElementById(id).value = v; document.getElementById(id + 'N').value = v; }
+
+// Ask Python at most every 120 ms, so the plane steers smoothly while a slider is dragged
+let timer = null;
+function schedule(){ if (!timer) timer = setTimeout(() => { timer = null; compute(); }, 120); }
+
+const f = x => (Math.abs(x) < 1e-9 ? 0 : x);
+const vec = v => '[' + v.map(x => f(x).toFixed(3)).join(', ') + ']';
+const pt  = v => '(' + v.map(x => f(x).toFixed(1)).join(', ') + ')';
+const ang = x => String(+(+x).toFixed(2)) + '°';
+
+function matrixHTML(title, sub, M, hiCol){
+  return '<div class="t">' + title + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '<table>' +
+    M.map(r => '<tr>' + r.map((x, j) => '<td' + (j === hiCol ? ' class="hi"' : '') + '>' +
+      f(x).toFixed(3) + '</td>').join('') + '</tr>').join('') + '</table>';
+}
+function cs(a){ const r = rad(a); return 'cos ' + ang(a) + ' = <b>' + f(Math.cos(r)).toFixed(3) +
+  '</b> · sin ' + ang(a) + ' = <b>' + f(Math.sin(r)).toFixed(3) + '</b>'; }
+
+let seq = 0, shown = 0;
+async function compute(){
+  const my = ++seq;
+  const body = {roll: val('roll'), pitch: val('pitch'), yaw: val('yaw'),
+                x0: val('x0'), y0: val('y0'), z0: val('z0'), distance: val('dist')};
+  try{
+    const res = await fetch('/api/compute', {method:'POST', headers:{'Content-Type':'application/json'},
+                                             body: JSON.stringify(body)});
+    const r = await res.json();
+    if (my < shown) return;                 // an older answer arrived late: ignore it
+    shown = my;
+    document.getElementById('status').textContent = '✓ Calculated by Python (NumPy)';
+    show(r, body);
+  }catch(e){
+    document.getElementById('status').textContent = 'Waking up the Python server… please wait a few seconds.';
+    setTimeout(compute, 2500);
+  }
+}
+
+function show(r, a){
+  document.getElementById('vnew').textContent = vec(r.V_new);
+  document.getElementById('heading').textContent = r.heading_deg.toFixed(1) + '°';
+  document.getElementById('climb').textContent = r.climb_deg.toFixed(1) + '°';
+  document.getElementById('lock').style.display = r.gimbal_lock_warning ? 'block' : 'none';
+
+  // Step 3: each matrix with the angle it uses
+  document.getElementById('mRx').innerHTML = matrixHTML('<span style="color:var(--roll)">Rx(' + ang(a.roll) + '): Roll</span>', cs(a.roll), r.Rx);
+  document.getElementById('mRy').innerHTML = matrixHTML('<span style="color:var(--pitch)">Ry(' + ang(a.pitch) + '): Pitch</span>', cs(a.pitch), r.Ry);
+  document.getElementById('mRz').innerHTML = matrixHTML('<span style="color:var(--yaw)">Rz(' + ang(a.yaw) + '): Yaw</span>', cs(a.yaw), r.Rz);
+  // Step 4: combined matrix
+  document.getElementById('mR').innerHTML = matrixHTML(
+    '<b>R = Rz(' + ang(a.yaw) + ') · Rx(' + ang(a.roll) + ') · Ry(' + ang(a.pitch) + ')</b>',
+    'All three turns multiplied together into one matrix.', r.R, 0) +
+    '<div class="sub" style="margin-top:6px">The <b style="color:var(--vec)">orange column</b> is where the nose points now: ' +
+    '<b style="color:var(--vec)">' + vec(r.V_new) + '</b>, the same as V′ in step 5.</div>';
+  document.getElementById('check').innerHTML = r.is_orthogonal && Math.abs(r.det_R - 1) < 1e-3
+    ? '<span class="ok">✓ Valid rotation</span> (det R = 1): the aircraft turns without stretching or squashing.'
+    : 'Check failed: this is not a pure rotation.';
+
+  // Step 6: the formula in words, with the real numbers
+  document.getElementById('posLive').innerHTML =
+    pt(r.end) + ' = ' + pt(r.start) + ' + <b>' + r.distance + '</b> × ' + vec(r.V_new);
+  const dx = r.end[0] - r.start[0], dy = r.end[1] - r.start[1], up = r.altitude_change;
+  const w = (v, p, n) => Math.abs(v).toFixed(1) + ' m ' + (v >= 0 ? p : n);
+  document.getElementById('posWords').innerHTML = '✈ The aircraft flew <b>' + r.distance + ' m</b>: <b>' +
+    w(dx, 'North (forward)', 'South (backward)') + '</b>, <b>' + w(dy, 'East (right)', 'West (left)') +
+    '</b>, and ' + (Math.abs(up) < 0.05 ? 'stayed at the <b>same height</b>.' :
+    (up > 0 ? '<b>climbed ' : '<b>descended ') + Math.abs(up).toFixed(1) + ' m</b>.');
+
+  // Step 7: order matters
+  document.getElementById('vours').textContent = vec(r.V_new);
+  document.getElementById('vother').textContent = vec(r.V_other_order);
+  document.getElementById('orderNote').textContent = r.order_changes_result
+    ? 'Same angles, different answer. Matrix multiplication is not commutative, so the order of rotations matters.'
+    : 'For these angles both orders give the same answer. Try the "Climbing turn" preset to see them differ.';
+
+  const v = r.V_new;   // NED -> three.js
+  pointArrow(new THREE.Vector3(v[0], -v[2], v[1]).normalize());
+  const first = !lastR;
+  lastR = r;
+  if (first) resetFlight(); else if (!flying) placeFlyer();
+  updateFlightText();
+}
+
+updateGimbal();
+compute();
+
+// ------------------------------------------------------------
+// IMU drawing: highlight a sensor on the board
+// ------------------------------------------------------------
+document.querySelectorAll('.sensor').forEach(s => {
+  const z = document.getElementById(s.dataset.z);
+  const on = () => { z.setAttribute('opacity', '1'); z.setAttribute('stroke', '#fff'); z.setAttribute('stroke-width', '2'); s.classList.add('lit'); };
+  const off = () => { z.setAttribute('opacity', '.85'); z.removeAttribute('stroke'); s.classList.remove('lit'); };
+  s.addEventListener('mouseenter', on); s.addEventListener('mouseleave', off);
+  s.addEventListener('click', () => { on(); setTimeout(off, 1500); });
+});
+
+// ------------------------------------------------------------
+// Footer: likes and reviews
+// ------------------------------------------------------------
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+};
+function showStats(s){
+  if (!s || s.error){ document.getElementById('statsNote').textContent = 'Likes and reviews are not available right now.'; return; }
+  document.getElementById('likeCount').textContent = s.likes;
+  document.getElementById('revCount').textContent = s.reviews;
+  document.getElementById('avgRating').textContent = s.avg_rating ? s.avg_rating + ' ★' : '–';
+  document.getElementById('statsNote').textContent = '';
+}
+async function loadStats(){
+  try { const r = await fetch('/api/stats'); showStats(await r.json()); }
+  catch(e){ setTimeout(loadStats, 4000); }
+}
+const likeBtn = document.getElementById('likeBtn');
+function markLiked(){ likeBtn.classList.add('liked'); document.getElementById('likeTxt').textContent = 'You liked this'; }
+if (store.get('aeroLiked')) markLiked();
+likeBtn.addEventListener('click', async () => {
+  if (likeBtn.classList.contains('liked')) return;
+  markLiked(); likeBtn.classList.add('pop'); store.set('aeroLiked', '1');
+  const c = document.getElementById('likeCount');
+  if (/^\d+$/.test(c.textContent)) c.textContent = +c.textContent + 1;
+  try { const r = await fetch('/api/like', {method:'POST'}); const s = await r.json(); if (!s.error) showStats(s); }
+  catch(e){}
+});
+
+let rating = 0;
+const words = ['', 'Poor', 'Okay', 'Good', 'Very good', 'Excellent!'];
+const starBtns = document.querySelectorAll('#stars button');
+function paint(n){ starBtns.forEach(b => b.classList.toggle('on', +b.dataset.s <= n)); }
+starBtns.forEach(b => {
+  b.addEventListener('mouseenter', () => paint(+b.dataset.s));
+  b.addEventListener('mouseleave', () => paint(rating));
+  b.addEventListener('click', () => { rating = +b.dataset.s; paint(rating);
+    document.getElementById('starsLabel').textContent = words[rating]; });
+});
+
+document.getElementById('reviewForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = document.getElementById('formMsg'), btn = document.getElementById('sendBtn');
+  msg.className = 'formmsg';
+  if (!rating){ msg.textContent = 'Please choose a star rating first.'; msg.classList.add('err'); return; }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  const body = {rating, name: document.getElementById('rName').value,
+    experience: document.getElementById('rExp').value, suggestion: document.getElementById('rAdd').value,
+    website: document.getElementById('rWeb').value};
+  try{
+    const r = await fetch('/api/review', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const s = await r.json();
+    if (!r.ok || s.error) throw new Error(s.error || 'failed');
+    if (s.likes !== undefined) showStats(s);
+    document.getElementById('reviewCard').innerHTML =
+      '<div class="thanks"><div class="big-ico">🎉</div><h3>Thank you for your review!</h3>' +
+      '<p class="muted" style="margin:6px 0 0">Your ideas help us make the project better.</p></div>';
+  }catch(err){
+    msg.textContent = 'Sorry, the review could not be sent. Please try again.'; msg.classList.add('err');
+    btn.disabled = false; btn.textContent = 'Send review';
+  }
+});
+document.getElementById('shareBtn').addEventListener('click', async e => {
+  const url = location.origin + '/', btn = e.currentTarget;
+  try{
+    if (navigator.share){ await navigator.share({title: document.title, url}); return; }
+    await navigator.clipboard.writeText(url); btn.textContent = '✓ Link copied';
+  }catch(err){ if (err && err.name === 'AbortError') return; btn.textContent = url; }
+  setTimeout(() => btn.textContent = '🔗 Share', 2500);
+});
+loadStats();
+</script>
+</body>
+</html>
